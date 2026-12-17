@@ -45,7 +45,9 @@ header h1 b{color:var(--acc)}
 #sheet{position:fixed;inset:0;z-index:7;background:rgba(0,0,0,.5);display:flex;align-items:flex-end}
 #sheet>div{width:100%;max-height:75dvh;overflow-y:auto;background:var(--panel);border-radius:20px 20px 0 0;padding:14px 14px calc(14px + var(--sb))}
 #sheet h3{margin:2px 4px 10px;font-size:17px}
-#vlist button{display:flex;align-items:center;gap:12px;width:100%;padding:8px;border-radius:14px;text-align:left}
+.vrow{display:flex;align-items:center;gap:6px}.vrow.off{opacity:.45}
+#vlist button[data-k]{display:flex;align-items:center;gap:12px;flex:1;min-width:0;padding:8px;border-radius:14px;text-align:left}
+#vlist .inc,#vlist .up{width:40px;height:40px;flex:none;border-radius:12px;background:var(--panel2);font-size:17px;font-weight:700}#vlist .inc[aria-pressed=true]{background:var(--acc);color:#fff}#vlist .up[disabled]{opacity:.25}
 #vlist button[aria-current=true]{background:var(--panel2);outline:2px solid var(--acc)}
 #vlist i{width:40px;height:56px;border-radius:8px;background:#000 center/cover;flex:none}
 #vlist b{display:block;font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -195,6 +197,8 @@ input[type=range]{flex:1;accent-color:var(--acc);height:32px}
     <button class="btn" id="expBlack" data-i="expBlack"></button>
    </div>
    <p class="note" id="expNote" data-i="expNote"></p>
+   <div id="mtBox" class="hid"><div class="row"><span class="lab" data-i="mtTitle"></span><b id="mtInfo" style="flex:1;text-align:right;font-size:15px"></b></div>
+    <div class="btns"><button class="btn pri" id="expAll" data-i="expAll"></button></div><p class="note" data-i="mtNote"></p></div>
    <div class="prog hid" id="prog"><i></i></div>
    <p class="note" id="xmsg"></p>
    <p class="note ver" style="opacity:.6"></p>
@@ -218,10 +222,10 @@ input[type=range]{flex:1;accent-color:var(--acc);height:32px}
 <input type="file" id="file" accept="video/*" multiple class="vh">
 <div id="sheet" class="hid"><div><h3 data-i="vids"></h3><div id="vlist"></div><button class="btn" id="addV" style="width:100%;margin-top:8px">＋ <span data-i="addVids"></span></button></div></div>
 
-<script src="vendor/mp4-muxer.js?v=9" defer></script>
-<script src="i18n.js?v=9"></script>
-<script src="engine.js?v=9"></script>
-<script src="mp4.js?v=9"></script>
-<script src="app.js?v=9"></script>
+<script src="vendor/mp4-muxer.js?v=10" defer></script>
+<script src="i18n.js?v=10"></script>
+<script src="engine.js?v=10"></script>
+<script src="mp4.js?v=10"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>

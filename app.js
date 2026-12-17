@@ -1,5 +1,5 @@
 'use strict';
-const APP_V = 'v9 · 2026-12-17';
+const APP_V = 'v10 · 2026-12-17';
 // Inside a Claude artifact the page is sandboxed: no service worker, Web Share or <a download>; saving goes through claude.use('downloads')
 const IN_CLAUDE = !!(window.claude && window.claude.use), SITE = 'https://yjbdrr.github.io/golf-tracer/';
 let DL = null; if (IN_CLAUDE) window.claude.use('downloads').then(d => { DL = d; }).catch(() => {});
@@ -49,14 +49,24 @@ function addFiles(list) {
 $('newv').onclick = () => { if (!exporting) $('file').click(); };
 $('addV').onclick = () => { closeSheet(); $('file').click(); };
 function openVid(i) { if (exporting || i === cur || !vids[i]) return; persistNow(); pause(); cur = i; renderVids(); load(vids[i].f); }
-function dotsOf(v) { try { const o = JSON.parse(localStorage.getItem(vkey(v.name, v.f.size)) || 'null'); return o && o.pts ? o.pts.length : 0; } catch (e) { return 0; } }
+function metaOf(v, i) { // dots and clip length, from memory for the open video, else from its saved state
+  if (i === cur) { const [a, b] = clipAB(); return { n: S.pts.length, len: dur ? b - a : null }; }
+  try { const o = JSON.parse(localStorage.getItem(vkey(v.name, v.f.size)) || 'null') || {}; return { n: o.pts ? o.pts.length : 0, len: o.trim ? o.trim[1] - o.trim[0] : v.dur || null }; } catch (e) { return { n: 0, len: v.dur || null }; }
+}
 function renderVids() {
   const b = $('vids'); b.classList.toggle('hid', vids.length < 2); b.textContent = `${cur + 1}/${vids.length} ▾`;
-  $('vlist').innerHTML = vids.map((v, i) => { const n = i === cur ? S.pts.length : dotsOf(v);
-    return `<button data-k="${i}" aria-current="${i === cur}"><i style="${v.thumb ? `background-image:url(${v.thumb})` : ''}"></i><span><b></b><small>${n ? T('nDots', n) : T('noDots')}</small></span></button>`; }).join('');
-  [...$('vlist').children].forEach((el, i) => { el.querySelector('b').textContent = vids[i].name; });
+  $('vlist').innerHTML = vids.map((v, i) => { const m = metaOf(v, i);
+    return `<div class="vrow${v.on === false ? ' off' : ''}"><button data-k="${i}" aria-current="${i === cur}"><i style="${v.thumb ? `background-image:url(${v.thumb})` : ''}"></i><span><b></b><small>${m.n ? T('nDots', m.n) : T('noDots')}${m.len ? ' · ' + m.len.toFixed(1) + (LANG === 'zh' ? ' 秒' : 's') : ''}</small></span></button>`
+      + `<button class="inc" data-inc="${i}" aria-pressed="${v.on !== false}" aria-label="${T('inMt')}">${v.on !== false ? '✓' : ''}</button><button class="up" data-up="${i}" ${i ? '' : 'disabled'} aria-label="up">↑</button></div>`; }).join('');
+  $('vlist').querySelectorAll('b').forEach((el, i) => { el.textContent = vids[i].name; });
+  syncMontage();
 }
-$('vlist').addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if (b) { closeSheet(); openVid(+b.dataset.k); } });
+$('vlist').addEventListener('click', e => {
+  const inc = e.target.closest('[data-inc]'), up = e.target.closest('[data-up]'), b = e.target.closest('button[data-k]');
+  if (inc) { const v = vids[+inc.dataset.inc]; v.on = v.on === false; renderVids(); return; }
+  if (up) { const i = +up.dataset.up; if (i < 1 || exporting) return; const curV = vids[cur]; [vids[i - 1], vids[i]] = [vids[i], vids[i - 1]]; cur = vids.indexOf(curV); renderVids(); return; }
+  if (b) { closeSheet(); openVid(+b.dataset.k); }
+});
 $('vids').onclick = () => { renderVids(); $('sheet').classList.remove('hid'); thumbs(); };
 const closeSheet = () => $('sheet').classList.add('hid');
 $('sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
@@ -73,27 +83,28 @@ async function thumbs() {
 
 // ---------- loading one video ----------
 const busy = m => { const b = $('busy'); b.textContent = m || ''; b.classList.toggle('hid', !m); };
-async function load(file) {
-  busy(T('loading')); fname = file.name || 'swing.mov'; fsize = file.size;
+async function load(file, quiet) {
+  if (!quiet) busy(T('loading')); fname = file.name || 'swing.mov'; fsize = file.size;
   try { if (vid.src) URL.revokeObjectURL(vid.src); } catch (e) {}
   AB = null; AUD = null; impactT = null; impactWhy = '';
   vid.src = URL.createObjectURL(file);
   const ok = await new Promise(r => { vid.onloadedmetadata = () => r(true); vid.onerror = () => r(false); vid.load(); });
-  if (!ok || !vid.videoWidth) { busy(); toast(T('badVideo')); return; }
+  if (!ok || !vid.videoWidth) { busy(); toast(T('badVideo')); return false; }
   if (vid.readyState < 2) { try { vid.muted = true; await vid.play(); vid.pause(); } catch (e) {} } // iOS: make it decode a first frame so seeking works
   const vw = vid.videoWidth, vh = vid.videoHeight, sc = Math.min(1, 1920 / Math.max(vw, vh), 1080 / Math.min(vw, vh));
   W = Math.round(vw * sc); H = Math.round(vh * sc); cv.width = W; cv.height = H; dur = vid.duration;
   let pr = { fps: null, audio: null, why: '' }; try { pr = await MP4.probe(file); } catch (e) { pr.why = e.message; }
   FPS = pr.fps || 30; AUD = pr.audio;
   S.pts = []; S.trim = null; S.fit = null; S.p3 = { f1: null, f2: null, hy: null, apex: null }; hist = []; TC.key = ''; markK = null;
-  const restored = restore();
+  const restored = restore(); if (vids[cur]) vids[cur].dur = dur;
+  if (quiet) { $('start').classList.add('hid'); return true; }
   if (AUD) { try { impactT = strike(await MP4.envelope(AUD)); } catch (e) { impactWhy = ` (${e.message || e.name})`; } }
   else { impactWhy = ` (${pr.why})`; if (file.size < 300e6) { try { AB = await file.arrayBuffer(); impactT = await findImpact(AB); } catch (e) {} } }
   $('start').classList.add('hid'); busy(); Z.z = 1; Z.tx = Z.ty = 0; fitCanvas();
   const f0 = restored && S.pts.length ? frame(S.pts[S.pts.length - 1].t) : impactT != null ? Math.max(0, frame(impactT) - 1) : 0;
   await seekFrame(f0);
   toast(restored ? T('restored') : T('hintTrim'), 6500);
-  scheduleFit(); syncAll(); renderVids();
+  scheduleFit(); syncAll(); renderVids(); return true;
 }
 
 // ---------- autosave (per video, in this browser only) ----------
@@ -297,7 +308,7 @@ ovc.addEventListener('pointermove', e => { if (OV) ovMove(e, true); });
 function clipAB() { return S.trim && dur ? [Math.max(0, S.trim[0]), Math.min(dur, S.trim[1])] : [0, dur]; }
 const mmss = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
 function syncTrim() { const [a, b] = clipAB(), txt = !dur ? '' : S.trim ? T('trimLen', mmss(a), mmss(b), (b - a).toFixed(1)) : T('trimFull', dur.toFixed(1));
-  $('trimLbl').textContent = txt; $('expRange').textContent = dur ? T('expRange', txt) : ''; $('trimAll').disabled = !S.trim; drawOvw(); }
+  $('trimLbl').textContent = txt; $('expRange').textContent = dur ? T('expRange', txt) : ''; $('trimAll').disabled = !S.trim; drawOvw(); if (vids.length > 1) syncMontage(); }
 function setTrim(a, b) { if (!dur) return; a = Math.max(0, Math.min(dur - .5, a)); b = Math.max(a + .5, Math.min(dur, b)); S.trim = a <= .02 && b >= dur - .02 ? null : [a, b]; persist(); syncTrim(); }
 $('trimAll').onclick = () => { S.trim = null; persist(); syncTrim(); };
 $('autoTrim').onclick = () => {
@@ -432,6 +443,74 @@ async function exportRun(kind) {
   finally { ctx = keep.ctx; W = keep.W; H = keep.H; TC.key = ''; exporting = false; $('cancelExp').classList.add('hid'); $('prog').classList.add('hid');
     ['expMp4', 'expBlack'].forEach(i => $(i).disabled = false); await seekTime(keep.t); }
 }
+// ---------- montage: the clipped part of every included video, in list order, one MP4 ----------
+const SILENT = { 1: [0x00, 0xc8, 0x00, 0x80, 0x23, 0x80], 2: [0x21, 0x00, 0x49, 0x90, 0x02, 0x19, 0x00, 0x23, 0x80] }; // AAC-LC silent frames
+function syncMontage() {
+  const on = vids.filter(v => v.on !== false); $('mtBox').classList.toggle('hid', vids.length < 2);
+  let tot = 0, known = true; vids.forEach((v, i) => { if (v.on === false) return; const m = metaOf(v, i); if (m.len) tot += m.len; else known = false; });
+  $('mtInfo').textContent = T('mtInfo', on.length, (known ? '' : '≥ ') + tot.toFixed(1)); $('expAll').disabled = on.length < 2;
+}
+async function exportMontage() {
+  const list = vids.map((v, i) => ({ v, i })).filter(x => x.v.on !== false);
+  if (exporting || list.length < 2) { $('xmsg').textContent = T('mtNeed2'); return; }
+  if (!('VideoEncoder' in window)) { $('xmsg').textContent = T('noEnc'); return; }
+  persistNow(); pause(); const backV = vids[cur], cvCtx = cv.getContext('2d');
+  exporting = true; cancel = false; $('doneBtns').classList.remove('hid'); $('cancelExp').classList.remove('hid');
+  ['share', 'dl'].forEach(i => $(i).classList.add('hid')); ['expMp4', 'expBlack', 'expAll'].forEach(i => $(i).disabled = true);
+  let mixed = false;
+  try {
+    // audio format: the first clip that has AAC; clips in another format (or without sound) get silence
+    prog(0, T('mtLoading', 1, list.length)); let base = null;
+    for (const x of list) { try { const p = await MP4.probe(x.v.f); if (p.audio && p.audio.frames.length) { base = p.audio; break; } } catch (e) {} }
+    const fill = base && base.aot === 2 && SILENT[base.ch] ? new Uint8Array(SILENT[base.ch]) : null;
+    const M = window.Mp4Muxer, target = new M.ArrayBufferTarget(); let mux = null, enc = null, err = null, OW = 0, OH = 0, fr = 30, oc = null, ox2 = null, off = 0; const audio = [];
+    for (let k = 0; k < list.length && !cancel; k++) {
+      ctx = cvCtx; cur = list[k].i; prog(0, T('mtLoading', k + 1, list.length));
+      if (!(await load(list[k].v.f, true))) continue;
+      if (!mux) {
+        const vw = vid.videoWidth, vh = vid.videoHeight, sc = resPick ? Math.min(1, resPick / Math.min(vw, vh)) : Math.min(1, 2160 / Math.min(vw, vh));
+        OW = Math.round(vw * sc) & ~1; OH = Math.round(vh * sc) & ~1; fr = Math.min(FPS, 60);
+        const vcfg = await pickCodec(OW, OH, fr); if (!vcfg) throw new Error(`H.264 ${OW}×${OH}`);
+        mux = new M.Muxer({ target, video: { codec: 'avc', width: OW, height: OH, frameRate: Math.round(fr) }, audio: base ? { codec: 'aac', sampleRate: base.sr, numberOfChannels: base.ch } : undefined, fastStart: 'in-memory', firstTimestampBehavior: 'cross-track-offset' });
+        enc = new VideoEncoder({ output: (c, m) => mux.addVideoChunk(c, m), error: e => err = e }); enc.configure(vcfg);
+        oc = document.createElement('canvas'); oc.width = OW; oc.height = OH; ox2 = oc.getContext('2d');
+      }
+      // this clip drawn at its own aspect, fitted inside the output frame (black bars if it differs)
+      const s = Math.min(OW / vid.videoWidth, OH / vid.videoHeight), cw = Math.round(vid.videoWidth * s), chh = Math.round(vid.videoHeight * s);
+      const cc = document.createElement('canvas'); cc.width = cw; cc.height = chh; ctx = cc.getContext('2d'); W = cw; H = chh; TC.key = '';
+      const [t0, t1] = clipAB(), N = Math.floor((t1 - t0) * fr + 1e-6);
+      for (let i = 0; i < N && !cancel; i++) {
+        if (err) throw err;
+        await seekExact(Math.min(dur - 1e-3, t0 + (i + .25) / fr)); ctx.drawImage(vid, 0, 0, cw, chh); drawLine(t0 + i / fr);
+        ox2.fillStyle = '#000'; ox2.fillRect(0, 0, OW, OH); ox2.drawImage(cc, (OW - cw) >> 1, (OH - chh) >> 1);
+        const f = new VideoFrame(oc, { timestamp: Math.round((off + i) * 1e6 / fr), duration: Math.round(1e6 / fr) }); enc.encode(f, { keyFrame: i % Math.round(fr) === 0 }); f.close();
+        while (enc.encodeQueueSize > 4) await new Promise(r => setTimeout(r, 4));
+        if (i % 3 === 0) prog(i / N, T('mtRender', k + 1, list.length, i + 1, N));
+      }
+      if (base) { const ok = AUD && AUD.codec === base.codec && AUD.ch === base.ch && AUD.sr === base.sr;
+        if (ok) { const end = N / fr * 1e6; for (const a of AUD.frames) { const st = a.t - t0 * 1e6; if (st >= 0 && st < end) audio.push({ data: a.data, t: st + off * 1e6 / fr, d: a.d }); } } else mixed = true; }
+      off += N;
+    }
+    if (cancel) throw 'cancel'; if (!mux) throw new Error('no video');
+    await enc.flush(); enc.close();
+    if (base) { prog(1, T('audio')); const du = 1024 / base.sr * 1e6, total = off * 1e6 / fr; let cursor = 0, first = true;
+      const put = (data, t, d) => { mux.addAudioChunkRaw(data, 'key', Math.round(t), Math.round(d), first ? { decoderConfig: { codec: base.codec, numberOfChannels: base.ch, sampleRate: base.sr, description: base.asc } } : undefined); first = false; cursor = t + d; };
+      for (const a of audio) { if (fill) while (a.t - cursor > du * .5) put(fill, cursor, du); if (a.t < cursor - du * .5) continue; put(a.data, Math.max(a.t, cursor), a.d); }
+      if (fill) while (total - cursor > du * .5) put(fill, cursor, du); }
+    prog(1, T('saving')); mux.finalize();
+    const nm = `tracer_montage_${list.length}.mp4`, blob = new Blob([target.buffer], { type: 'video/mp4' }); outFile = new File([blob], nm, { type: 'video/mp4' });
+    if (outURL) URL.revokeObjectURL(outURL); outURL = URL.createObjectURL(blob); $('dl').href = outURL; $('dl').download = nm;
+    $('xmsg').textContent = T('ready') + (!base ? T('noAudio') : mixed ? T('mtMixed') : '');
+    if (IN_CLAUDE) { if (DL) $('share').classList.remove('hid'); else $('xmsg').textContent = T('ready') + ' ' + T('noSaveHere', SITE); }
+    else ['share', 'dl'].forEach(i => $(i).classList.remove('hid'));
+  } catch (e) { $('xmsg').textContent = e === 'cancel' ? T('cancelled') : T('failed', e && e.message || e); }
+  finally {
+    ctx = cvCtx; TC.key = ''; exporting = false; $('cancelExp').classList.add('hid'); $('prog').classList.add('hid');
+    ['expMp4', 'expBlack', 'expAll'].forEach(i => $(i).disabled = false);
+    cur = vids.indexOf(backV); const x = $('xmsg').textContent; await load(backV.f); $('xmsg').textContent = x; toast('');
+  }
+}
+$('expAll').onclick = exportMontage;
 $('expMp4').onclick = () => exportRun('mp4'); $('expBlack').onclick = () => exportRun('black'); $('cancelExp').onclick = () => { cancel = true; };
 $('share').onclick = async () => { if (!outFile) return;
   if (IN_CLAUDE) { if (!DL) return; try { await DL.save({ filename: outFile.name, data: outFile }); } catch (e) { if (e && e.code !== 'declined') $('xmsg').textContent = T('noSaveHere', SITE); } return; }

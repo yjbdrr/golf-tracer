@@ -29,7 +29,7 @@ const I18N = {
   ready: '好了！点下面的按钮存到相册。', share: '存到相册 / 分享', download: '下载文件', cancel: '取消', cancelled: '已取消。',
   noEnc: '这个浏览器不能导出视频，请用 iOS 16.4 以上的 Safari。', noAudio: '（这段视频的声音读不出来，成片是无声的。）',
   failed: '导出失败：{0}', needPts: '还没有点，先点几下球。', restored: '已恢复上次的点', undo: '撤销', loading: '载入中…',
-  badVideo: '这段视频读不了，换一段试试。', noSaveHere: '在 Claude 里打开时存不了文件，请用完整网页版导出：{0}', fullSite: '在 Claude 里可以标点、预览；要导出存相册、装到主屏幕，用完整网页版：{0}', newVer: '有新版本了：关掉 App 再打开就是新版（你的点会保留）。', fps: '{0} fps', frame: '第 {0} 帧'
+  badVideo: '这段视频读不了，换一段试试。', noSaveHere: '在 Claude 里打开时存不了文件，请用完整网页版导出：{0}', fullSite: '在 Claude 里可以标点、预览；要导出存相册、装到主屏幕，用完整网页版：{0}', mtTitle: '多段合集', mtInfo: '{0} 段 · 约 {1} 秒', expAll: '导出合集', mtNote: '把列表里勾选的视频，各自剪好的那段按顺序接成一条导出，每段用它自己的点和线条样式。在顶部「1/N ▾」视频列表里：✓ 决定加不加入，↑ 调顺序。比例不同的段会加黑边。', mtLoading: '准备第 {0}/{1} 段…', mtRender: '第 {0}/{1} 段 · {2}/{3} 帧', mtNeed2: '至少勾选 2 段视频才能导出合集。', mtMixed: '（有几段没有声音或声音格式不一样，那几段是静音的。）', inMt: '加入合集', newVer: '有新版本了：关掉 App 再打开就是新版（你的点会保留）。', fps: '{0} fps', frame: '第 {0} 帧'
  },
  en: {
   tabPts: 'Track', tabLook: 'Style', tabPred: 'Predict', tabExp: 'Export',
@@ -60,7 +60,7 @@ const I18N = {
   ready: 'Done! Tap below to save it to Photos.', share: 'Save to Photos / Share', download: 'Download file', cancel: 'Cancel', cancelled: 'Cancelled.',
   noEnc: 'This browser can’t export video. Use Safari on iOS 16.4 or later.', noAudio: ' (Couldn’t read this video’s sound, so the export is silent.)',
   failed: 'Export failed: {0}', needPts: 'No dots yet: tap the ball a few times first.', restored: 'Restored your last dots', undo: 'Undo', loading: 'Loading…',
-  badVideo: 'Can’t read this video; try another one.', noSaveHere: 'Files can’t be saved when opened inside Claude. Export from the full web version: {0}', fullSite: 'Inside Claude you can trace and preview. To export to Photos or install it, use the full web version: {0}', newVer: 'A new version is ready: close and reopen the app (your dots are kept).', fps: '{0} fps', frame: 'Frame {0}'
+  badVideo: 'Can’t read this video; try another one.', noSaveHere: 'Files can’t be saved when opened inside Claude. Export from the full web version: {0}', fullSite: 'Inside Claude you can trace and preview. To export to Photos or install it, use the full web version: {0}', mtTitle: 'Montage', mtInfo: '{0} clips · ~{1}s', expAll: 'Export montage', mtNote: 'Joins the clipped part of every ticked video, in list order, into one video; each keeps its own dots and line style. In the 1/N ▾ video list: ✓ includes a video, ↑ moves it up. Clips with another shape get black bars.', mtLoading: 'Preparing clip {0}/{1}…', mtRender: 'Clip {0}/{1} · frame {2}/{3}', mtNeed2: 'Tick at least 2 videos to export a montage.', mtMixed: ' (Some clips have no sound or a different sound format, so they are silent.)', inMt: 'In montage', newVer: 'A new version is ready: close and reopen the app (your dots are kept).', fps: '{0} fps', frame: 'Frame {0}'
  }
 };
 let LANG = (() => { try { const s = localStorage.getItem('tracer:lang'); if (s) return s; } catch (e) {} return /^zh/i.test(navigator.language || '') ? 'zh' : 'en'; })();
