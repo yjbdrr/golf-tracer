@@ -1,0 +1,73 @@
+// UI strings: zh / en. T(key, ...args) returns the current language's text.
+const I18N = {
+ zh: {
+  tabPts: '标点', tabLook: '线条', tabPred: '预判', tabExp: '导出',
+  hTitle: '给你的挥杆<br>加上<em>球路线</em>', hSub: '在手机上就能做出 tracer 视频。视频只在你的手机里处理，不会上传。',
+  hSteps: ['选一段挥杆视频，自动跳到击球那一帧', '手指按住球，拖动微调，松手落点', '一路点几下，线会跟着球长出来', '导出，存到相册'],
+  pick: '选择挥杆视频', privacy: '视频只在本机处理 · 不上传 · 免费',
+  install: 'iPhone 用户：在 Safari 里点「分享」→「添加到主屏幕」，以后像 App 一样打开。',
+  advance: '点完前进', toImpact: '跳到击球', delCur: '删除本帧点', clear: '全部清空', showPts: '显示节点',
+  hintStart: '拖到击球那一帧，按住球的位置，松手落第一个点。',
+  hintNext: '已有 {0} 个点。继续按住球的位置落点，看不见就凭感觉点。',
+  hintImpact: '已跳到击球附近（按击球声）。按住球，松手落第一个点。',
+  smooth: '丝滑度', w0: '起点粗', w1: '终点粗', glow: '发光', mode: '显示', modeFull: '整条保留', modeTail: '彗星尾巴',
+  pClassic: '经典白', pComet: '彗星', pNeon: '霓虹', pGold: '金色',
+  predOn: '预测看不见的后半段', predSub: '用真实物理（重力、空气阻力、旋转升力）算出球飞远之后的路线',
+  stHz: '标地平线', stHzSub: '点远处和镜头一样高的位置，落点会准很多', mark: '去标',
+  stLens: '拍摄镜头', dji: '大疆', stCam: '相机离地高度', camH: '高度', stApex: '标最高点', optional: '可选，球在画面里的最高处',
+  carryOn: '我知道大概的开球距离', carry: '开球距离',
+  marking: { hz: '点一下地平线的高度', apex: '点一下球在画面上的最高点' }, done: '已标',
+  fitBusy: '正在计算弹道…', fit: '球速 <b>{0}</b> mph · 起飞 <b>{1}°</b> · {2}<br>carry <b>{3}</b> 码 · 最高 {4} 码 · 滞空 {5} 秒',
+  straight: '直球', fade: '右曲 {0}°', draw: '左曲 {0}°',
+  need3: '至少要 3 个点', ballLow: '第一个点（球）要在画面中线以下，或者先标地平线', ballBelowHz: '第一个点（球）要在地平线下方',
+  res: '清晰度', resOrig: '原画', expMp4: '导出成片', expBlack: '线条层（黑底）',
+  expNote: '成片：线直接合成在视频上，带原声。线条层：黑底白线，在剪映里叠在原片上，混合模式选「滤色」。',
+  rendering: '渲染中 {0}/{1}', audio: '处理声音…', saving: '打包中…',
+  ready: '好了！点下面的按钮存到相册。', share: '存到相册 / 分享', download: '下载文件', cancel: '取消', cancelled: '已取消。',
+  noEnc: '这个浏览器不能导出视频，请用 iOS 16.4 以上的 Safari。', noAudio: '（这个系统读不出原声，成片是无声的，iOS 26 以上可以带原声。）',
+  failed: '导出失败：{0}', needPts: '还没有点，先点几下球。', restored: '已恢复上次的点', undo: '撤销', loading: '载入中…',
+  badVideo: '这段视频读不了，换一段试试。', fps: '{0} fps', frame: '第 {0} 帧'
+ },
+ en: {
+  tabPts: 'Track', tabLook: 'Style', tabPred: 'Predict', tabExp: 'Export',
+  hTitle: 'Add a <em>ball tracer</em><br>to your swing', hSub: 'Make tracer videos right on your phone. Your video never leaves your phone.',
+  hSteps: ['Pick a swing video; it jumps to impact for you', 'Press on the ball, drag to fine-tune, let go', 'Tap along the flight; the line grows with the ball', 'Export and save to Photos'],
+  pick: 'Choose a swing video', privacy: 'Processed on your phone · nothing uploaded · free',
+  install: 'On iPhone: in Safari tap Share → Add to Home Screen to open it like an app.',
+  advance: 'Advance', toImpact: 'Go to impact', delCur: 'Delete this frame', clear: 'Clear all', showPts: 'Show dots',
+  hintStart: 'Go to the impact frame, press on the ball, and let go to drop the first dot.',
+  hintNext: '{0} dots. Keep pressing on the ball; guess when you can’t see it.',
+  hintImpact: 'Jumped to impact (from the strike sound). Press on the ball and let go.',
+  smooth: 'Smooth', w0: 'Start width', w1: 'End width', glow: 'Glow', mode: 'Show', modeFull: 'Whole line', modeTail: 'Comet',
+  pClassic: 'Classic', pComet: 'Comet', pNeon: 'Neon', pGold: 'Gold',
+  predOn: 'Predict the unseen flight', predSub: 'Real physics (gravity, drag, spin lift) finishes the flight after the ball disappears',
+  stHz: 'Mark the horizon', stHzSub: 'Tap a far point level with the camera; landing gets much more accurate', mark: 'Mark',
+  stLens: 'Camera lens', dji: 'DJI', stCam: 'Camera height', camH: 'Height', stApex: 'Mark the apex', optional: 'Optional: highest point on screen',
+  carryOn: 'I know the rough carry', carry: 'Carry',
+  marking: { hz: 'Tap the horizon height', apex: 'Tap the ball’s highest point on screen' }, done: 'Set',
+  fitBusy: 'Fitting the flight…', fit: '<b>{0}</b> mph · launch <b>{1}°</b> · {2}<br>carry <b>{3}</b> yd · apex {4} yd · hang {5} s',
+  straight: 'straight', fade: 'fade {0}°', draw: 'draw {0}°',
+  need3: 'Needs at least 3 dots', ballLow: 'The first dot (ball) must be below mid-frame, or mark the horizon', ballBelowHz: 'The first dot (ball) must be below the horizon',
+  res: 'Quality', resOrig: 'Original', expMp4: 'Export video', expBlack: 'Line layer (black)',
+  expNote: 'Video: line burned in, original sound kept. Line layer: white line on black, overlay in CapCut with Screen blend.',
+  rendering: 'Rendering {0}/{1}', audio: 'Processing sound…', saving: 'Packing…',
+  ready: 'Done! Tap below to save it to Photos.', share: 'Save to Photos / Share', download: 'Download file', cancel: 'Cancel', cancelled: 'Cancelled.',
+  noEnc: 'This browser can’t export video. Use Safari on iOS 16.4 or later.', noAudio: ' (This iOS can’t read the original sound, so the video is silent; iOS 26+ keeps it.)',
+  failed: 'Export failed: {0}', needPts: 'No dots yet: tap the ball a few times first.', restored: 'Restored your last dots', undo: 'Undo', loading: 'Loading…',
+  badVideo: 'Can’t read this video; try another one.', fps: '{0} fps', frame: 'Frame {0}'
+ }
+};
+let LANG = (() => { try { const s = localStorage.getItem('tracer:lang'); if (s) return s; } catch (e) {} return /^zh/i.test(navigator.language || '') ? 'zh' : 'en'; })();
+function T(k, ...a) {
+  let s = k.split('.').reduce((o, p) => o && o[p], I18N[LANG]); if (s == null) s = k;
+  return typeof s === 'string' ? s.replace(/\{(\d)\}/g, (_, i) => a[+i] ?? '') : s;
+}
+function applyI18n() {
+  document.documentElement.lang = LANG;
+  document.querySelectorAll('[data-i]').forEach(e => { e.textContent = T(e.dataset.i); });
+  document.getElementById('hTitle').innerHTML = T('hTitle');
+  document.getElementById('hSub').textContent = T('hSub');
+  document.getElementById('hSteps').innerHTML = T('hSteps').map(s => `<li>${s}</li>`).join('');
+  document.getElementById('install').textContent = T('install');
+  document.getElementById('lang').textContent = LANG === 'zh' ? 'EN' : '中文';
+}
