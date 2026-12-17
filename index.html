@@ -25,7 +25,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 /* ---------- app frame ---------- */
-#app{display:flex;flex-direction:column;height:100dvh;padding-top:var(--st)}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;padding-top:var(--st)}
 header{display:flex;align-items:center;gap:6px;padding:6px 10px;min-height:48px}
 header h1{font-size:17px;font-weight:700;margin:0 auto 0 6px;letter-spacing:.2px}
 header h1 b{color:var(--acc)}
@@ -71,9 +71,9 @@ header h1 b{color:var(--acc)}
 #tabs button[aria-selected=true]{background:var(--panel2);color:var(--ink)}
 #tabs button[aria-selected=true]::after{content:' ▴';font-size:10px;color:var(--mute)}
 #tabs.open button[aria-selected=true]::after{content:' ▾'}
-#tabs{padding-bottom:calc(6px + var(--sb))}#tabs.open{padding-bottom:6px}
+#tabs{padding-bottom:max(8px,var(--sb))}#tabs.open{padding-bottom:6px}
 #panels.closed{display:none}
-#panels{height:min(38dvh,310px);overflow-y:auto;padding:4px 14px calc(14px + var(--sb));-webkit-overflow-scrolling:touch}
+#panels{height:min(38vh,310px);overflow-y:auto;padding:4px 14px calc(14px + var(--sb));-webkit-overflow-scrolling:touch}
 section.p{display:none}section.p.on{display:block}
 .row{display:flex;align-items:center;gap:10px;min-height:44px}
 .row label,.lab{flex:0 0 auto;font-size:14px;color:var(--mute);min-width:68px}
@@ -215,10 +215,10 @@ input[type=range]{flex:1;accent-color:var(--acc);height:32px}
 <input type="file" id="file" accept="video/*" multiple class="vh">
 <div id="sheet" class="hid"><div><h3 data-i="vids"></h3><div id="vlist"></div><button class="btn" id="addV" style="width:100%;margin-top:8px">＋ <span data-i="addVids"></span></button></div></div>
 
-<script src="vendor/mp4-muxer.js?v=5" defer></script>
-<script src="i18n.js?v=5"></script>
-<script src="engine.js?v=5"></script>
-<script src="mp4.js?v=5"></script>
-<script src="app.js?v=5"></script>
+<script src="vendor/mp4-muxer.js?v=6" defer></script>
+<script src="i18n.js?v=6"></script>
+<script src="engine.js?v=6"></script>
+<script src="mp4.js?v=6"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>

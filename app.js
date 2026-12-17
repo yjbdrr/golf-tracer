@@ -1,5 +1,5 @@
 'use strict';
-const APP_V = 'v5 · 2026-12-17';
+const APP_V = 'v6 · 2026-12-17';
 // Tracer · mobile-first ball-flight tracer. Engine (smoothing, timing, physics, drawLine) lives in engine.js.
 const $ = id => document.getElementById(id);
 const vid = document.createElement('video'); vid.playsInline = true; vid.muted = true; vid.preload = 'auto'; vid.setAttribute('playsinline', '');
