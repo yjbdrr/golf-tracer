@@ -1,5 +1,8 @@
 'use strict';
-const APP_V = 'v8 · 2026-12-17';
+const APP_V = 'v9 · 2026-12-17';
+// Inside a Claude artifact the page is sandboxed: no service worker, Web Share or <a download>; saving goes through claude.use('downloads')
+const IN_CLAUDE = !!(window.claude && window.claude.use), SITE = 'https://yjbdrr.github.io/golf-tracer/';
+let DL = null; if (IN_CLAUDE) window.claude.use('downloads').then(d => { DL = d; }).catch(() => {});
 // Tracer · mobile-first ball-flight tracer. Engine (smoothing, timing, physics, drawLine) lives in engine.js.
 const $ = id => document.getElementById(id);
 const vid = document.createElement('video'); vid.playsInline = true; vid.muted = true; vid.preload = 'auto'; vid.setAttribute('playsinline', '');
@@ -423,13 +426,16 @@ async function exportRun(kind) {
     const blob = new Blob([target.buffer], { type: 'video/mp4' }); outFile = new File([blob], nm, { type: 'video/mp4' });
     if (outURL) URL.revokeObjectURL(outURL); outURL = URL.createObjectURL(blob); $('dl').href = outURL; $('dl').download = nm;
     $('xmsg').textContent = T('ready') + (kind === 'mp4' && !aud && !pass ? T('noAudio') : '');
-    ['share', 'dl'].forEach(i => $(i).classList.remove('hid'));
+    if (IN_CLAUDE) { if (DL) $('share').classList.remove('hid'); else $('xmsg').textContent = T('ready') + ' ' + T('noSaveHere', SITE); }
+    else ['share', 'dl'].forEach(i => $(i).classList.remove('hid'));
   } catch (e) { $('xmsg').textContent = e === 'cancel' ? T('cancelled') : T('failed', e && e.message || e); }
   finally { ctx = keep.ctx; W = keep.W; H = keep.H; TC.key = ''; exporting = false; $('cancelExp').classList.add('hid'); $('prog').classList.add('hid');
     ['expMp4', 'expBlack'].forEach(i => $(i).disabled = false); await seekTime(keep.t); }
 }
 $('expMp4').onclick = () => exportRun('mp4'); $('expBlack').onclick = () => exportRun('black'); $('cancelExp').onclick = () => { cancel = true; };
-$('share').onclick = async () => { if (!outFile) return; try { if (navigator.canShare && navigator.canShare({ files: [outFile] })) await navigator.share({ files: [outFile] }); else $('dl').click(); } catch (e) {} };
+$('share').onclick = async () => { if (!outFile) return;
+  if (IN_CLAUDE) { if (!DL) return; try { await DL.save({ filename: outFile.name, data: outFile }); } catch (e) { if (e && e.code !== 'declined') $('xmsg').textContent = T('noSaveHere', SITE); } return; }
+  try { if (navigator.canShare && navigator.canShare({ files: [outFile] })) await navigator.share({ files: [outFile] }); else $('dl').click(); } catch (e) {} };
 
 // ---------- misc ----------
 function syncAll() {
@@ -457,7 +463,8 @@ function drawHero() {
 (function init() {
   try { adv = +(localStorage.getItem('tracer:adv') ?? 1); } catch (e) {} segSet('adv', adv); segSet('res', resPick);
   applyI18n(); buildPresets(); syncAll(); drawHero(); document.querySelectorAll('.ver').forEach(e => e.textContent = 'Tracer ' + APP_V);
-  if (navigator.standalone === false && /iPhone|iPad/.test(navigator.userAgent)) $('install').classList.remove('hid');
-  if ('serviceWorker' in navigator && location.protocol === 'https:') { navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {}); let had = !!navigator.serviceWorker.controller;
+  if (IN_CLAUDE) { const n = $('install'); n.textContent = T('fullSite', SITE); n.classList.remove('hid'); }
+  else if (navigator.standalone === false && /iPhone|iPad/.test(navigator.userAgent)) $('install').classList.remove('hid');
+  if (!IN_CLAUDE && 'serviceWorker' in navigator && location.protocol === 'https:') { navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {}); let had = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had) { had = true; return; } if (!dur) location.reload(); else toast(T('newVer'), 8000); }); }
 })();
