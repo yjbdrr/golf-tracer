@@ -24,7 +24,7 @@ const I18N = {
   expNote: '成片：线直接合成在视频上，带原声。线条层：黑底白线，在剪映里叠在原片上，混合模式选「滤色」。',
   rendering: '渲染中 {0}/{1}', audio: '处理声音…', saving: '打包中…',
   ready: '好了！点下面的按钮存到相册。', share: '存到相册 / 分享', download: '下载文件', cancel: '取消', cancelled: '已取消。',
-  noEnc: '这个浏览器不能导出视频，请用 iOS 16.4 以上的 Safari。', noAudio: '（这个系统读不出原声，成片是无声的，iOS 26 以上可以带原声。）',
+  noEnc: '这个浏览器不能导出视频，请用 iOS 16.4 以上的 Safari。', noAudio: '（这段视频的声音读不出来，成片是无声的。）',
   failed: '导出失败：{0}', needPts: '还没有点，先点几下球。', restored: '已恢复上次的点', undo: '撤销', loading: '载入中…',
   badVideo: '这段视频读不了，换一段试试。', fps: '{0} fps', frame: '第 {0} 帧'
  },
@@ -52,7 +52,7 @@ const I18N = {
   expNote: 'Video: line burned in, original sound kept. Line layer: white line on black, overlay in CapCut with Screen blend.',
   rendering: 'Rendering {0}/{1}', audio: 'Processing sound…', saving: 'Packing…',
   ready: 'Done! Tap below to save it to Photos.', share: 'Save to Photos / Share', download: 'Download file', cancel: 'Cancel', cancelled: 'Cancelled.',
-  noEnc: 'This browser can’t export video. Use Safari on iOS 16.4 or later.', noAudio: ' (This iOS can’t read the original sound, so the video is silent; iOS 26+ keeps it.)',
+  noEnc: 'This browser can’t export video. Use Safari on iOS 16.4 or later.', noAudio: ' (Couldn’t read this video’s sound, so the export is silent.)',
   failed: 'Export failed: {0}', needPts: 'No dots yet: tap the ball a few times first.', restored: 'Restored your last dots', undo: 'Undo', loading: 'Loading…',
   badVideo: 'Can’t read this video; try another one.', fps: '{0} fps', frame: 'Frame {0}'
  }

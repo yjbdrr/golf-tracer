@@ -2,7 +2,7 @@
 // Tracer · mobile-first ball-flight tracer. Engine (smoothing, timing, physics, drawLine) lives in engine.js.
 const $ = id => document.getElementById(id);
 const vid = document.createElement('video'); vid.playsInline = true; vid.muted = true; vid.preload = 'auto'; vid.setAttribute('playsinline', '');
-let W = 1080, H = 1920, dur = 0, FPS = 30, fname = '', fsize = 0, AB = null, playing = false, touching = false, exporting = false, hist = [], impactT = null, impactWhy = '';
+let W = 1080, H = 1920, dur = 0, FPS = 30, fname = '', fsize = 0, AB = null, AUD = null, playing = false, touching = false, exporting = false, hist = [], impactT = null, impactWhy = '';
 const S = { pts: [], color: '#ffffff', w0: 9, w1: 3, fade: .15, glow: 10, smooth: .5, mode: 'full', tail: .8, silkOn: true, silk: .7, decel: 1.8,
   predOn: false, predLen: .4, predT: 1.2, predDrop: .3, predFade: .35, predFront: .9, lockT: true, predMode: '3d', carry: 220, ua: .58, camH: 1.5, camD: 2.5,
   lens: .7, carryOn: false, fit: null, p3: { f1: null, f2: null, hy: null, apex: null } };
@@ -14,32 +14,12 @@ const toast = (m, ms = 3200) => { const e = $('toast'); e.textContent = m; clear
 // stop iOS long-press selection / callouts anywhere outside form fields
 ['selectstart', 'contextmenu'].forEach(ev => document.addEventListener(ev, e => { if (!/INPUT|TEXTAREA/.test(e.target.tagName)) e.preventDefault(); }));
 
-// ---------- file parsing: frame rate from the MP4/MOV header, impact from the strike sound ----------
-function mp4Fps(ab) {
-  try {
-    const dv = new DataView(ab); let fps = null;
-    const boxes = (off, end, cb) => { while (off + 8 <= end) { let size = dv.getUint32(off), hdr = 8; const type = String.fromCharCode(dv.getUint8(off + 4), dv.getUint8(off + 5), dv.getUint8(off + 6), dv.getUint8(off + 7));
-      if (size === 1) { size = Number(dv.getBigUint64(off + 8)); hdr = 16; } else if (size === 0) size = end - off; if (size < hdr) break; cb(type, off + hdr, Math.min(end, off + size)); off += size; } };
-    const trak = (s, e) => { let ts = 0, isV = false, delta = 0;
-      const walk = (a0, b0) => boxes(a0, b0, (t, a, b) => {
-        if (t === 'mdia' || t === 'minf' || t === 'stbl') walk(a, b);
-        else if (t === 'mdhd') { ts = dv.getUint8(a) === 1 ? dv.getUint32(a + 20) : dv.getUint32(a + 12); }
-        else if (t === 'hdlr') { isV = String.fromCharCode(dv.getUint8(a + 8), dv.getUint8(a + 9), dv.getUint8(a + 10), dv.getUint8(a + 11)) === 'vide'; }
-        else if (t === 'stts') { const n = dv.getUint32(a + 4); let bc = 0; for (let i = 0; i < n; i++) { const c = dv.getUint32(a + 8 + i * 8), d = dv.getUint32(a + 12 + i * 8); if (c > bc) { bc = c; delta = d; } } } });
-      walk(s, e); if (isV && ts && delta) fps = ts / delta; };
-    boxes(0, dv.byteLength, (t, a, b) => { if (t === 'moov') boxes(a, b, (t2, a2, b2) => { if (t2 === 'trak' && !fps) trak(a2, b2); }); });
-    if (!fps) return null;
-    const STD = [23.976, 24, 25, 29.97, 30, 48, 50, 59.94, 60, 100, 119.88, 120, 240];
-    return STD.reduce((b, v) => Math.abs(v - fps) < Math.abs(b - fps) ? v : b, STD[0]);
-  } catch (e) { return null; }
-}
-// read only the moov box (a few MB) instead of the whole file
-async function fileFps(f) {
-  try { let off = 0; const n = f.size;
-    while (off + 8 <= n) { const h = new DataView(await f.slice(off, off + 16).arrayBuffer()); let size = h.getUint32(0); const type = String.fromCharCode(h.getUint8(4), h.getUint8(5), h.getUint8(6), h.getUint8(7));
-      if (size === 1) size = Number(h.getBigUint64(8)); else if (size === 0) size = n - off; if (size < 8) break;
-      if (type === 'moov') return mp4Fps(await f.slice(off, off + size).arrayBuffer()); off += size; }
-  } catch (e) {} return null;
+// ---------- strike detection: loudest transient in the audio envelope (peak per 5 ms) ----------
+function strike(env) {
+  let bi = 0; for (let i = 0; i < env.length; i++) if ((env[i] || 0) > (env[bi] || 0)) bi = i;
+  const pk = env[bi] || 0; if (pk <= .05) { impactWhy = LANG === 'zh' ? '（声音太小）' : ' (too quiet)'; return null; }
+  let on = bi; while (on > 0 && bi - on < 30 && (env[on - 1] || 0) > .35 * pk) on--;
+  return Math.max(0, on * .005 - .03);
 }
 async function findImpact(ab) {
   try {
@@ -92,18 +72,19 @@ const busy = m => { const b = $('busy'); b.textContent = m || ''; b.classList.to
 async function load(file) {
   busy(T('loading')); fname = file.name || 'swing.mov'; fsize = file.size;
   try { if (vid.src) URL.revokeObjectURL(vid.src); } catch (e) {}
-  AB = null; impactT = null; impactWhy = '';
+  AB = null; AUD = null; impactT = null; impactWhy = '';
   vid.src = URL.createObjectURL(file);
   const ok = await new Promise(r => { vid.onloadedmetadata = () => r(true); vid.onerror = () => r(false); vid.load(); });
   if (!ok || !vid.videoWidth) { busy(); toast(T('badVideo')); return; }
+  if (vid.readyState < 2) { try { vid.muted = true; await vid.play(); vid.pause(); } catch (e) {} } // iOS: make it decode a first frame so seeking works
   const vw = vid.videoWidth, vh = vid.videoHeight, sc = Math.min(1, 1920 / Math.max(vw, vh), 1080 / Math.min(vw, vh));
   W = Math.round(vw * sc); H = Math.round(vh * sc); cv.width = W; cv.height = H; dur = vid.duration;
-  FPS = (await fileFps(file)) || 30;
+  let pr = { fps: null, audio: null, why: '' }; try { pr = await MP4.probe(file); } catch (e) { pr.why = e.message; }
+  FPS = pr.fps || 30; AUD = pr.audio;
   S.pts = []; S.fit = null; S.p3 = { f1: null, f2: null, hy: null, apex: null }; hist = []; TC.key = ''; markK = null;
   const restored = restore();
-  if (file.size < 700e6) { try { AB = await file.arrayBuffer(); } catch (e) { impactWhy = LANG === 'zh' ? '（视频太大）' : ' (file too big)'; } }
-  else impactWhy = LANG === 'zh' ? '（视频太大）' : ' (file too big)';
-  if (AB) impactT = await findImpact(AB);
+  if (AUD) { try { impactT = strike(await MP4.envelope(AUD)); } catch (e) { impactWhy = ` (${e.message || e.name})`; } }
+  else { impactWhy = ` (${pr.why})`; if (file.size < 300e6) { try { AB = await file.arrayBuffer(); impactT = await findImpact(AB); } catch (e) {} } }
   $('start').classList.add('hid'); busy(); Z.z = 1; Z.tx = Z.ty = 0; fitCanvas();
   const f0 = restored && S.pts.length ? frame(S.pts[S.pts.length - 1].t) : impactT != null ? Math.max(0, frame(impactT) - 1) : 0;
   await seekFrame(f0);
@@ -126,7 +107,7 @@ function fitCanvas() {
   B = { w: W * k, h: H * k, x: (SW - W * k) / 2, y: (SH - H * k) / 2 };
   Object.assign(cv.style, { left: B.x + 'px', top: B.y + 'px', width: B.w + 'px', height: B.h + 'px' });
   const dpr = window.devicePixelRatio || 1; ov.width = Math.round(SW * dpr); ov.height = Math.round(SH * dpr); ov.style.width = SW + 'px'; ov.style.height = SH + 'px';
-  ox.setTransform(dpr, 0, 0, dpr, 0, 0); applyView(); drawJog(); draw();
+  ox.setTransform(dpr, 0, 0, dpr, 0, 0); applyView(); drawJog(); drawOvw(); draw();
 }
 new ResizeObserver(() => dur && fitCanvas()).observe(stage);
 function clampAxis(t, base, len, full) { const sz = len * Z.z; return sz <= full ? (full - sz) / 2 - base : Math.min(-base, Math.max(full - base - sz, t)); }
@@ -146,11 +127,17 @@ function follow(X, Y) { // keep the newest dot inside the middle of a zoomed vie
 }
 
 // ---------- seeking (coalesced; iOS is slow to seek) ----------
-let seekBusy = false, seekWant = null, seekRes = [];
-function seekFrame(f) { f = Math.max(0, Math.min(Math.floor(dur * FPS) - 1, f)); return seekTime((f + .3) / FPS); }
-function seekTime(t) { pause(); seekWant = Math.max(0, Math.min(dur - 1e-3, t)); const p = new Promise(r => seekRes.push(r)); if (!seekBusy) doSeek(); syncTime(seekWant); return p; }
-function doSeek() { if (seekWant == null) return; seekBusy = true; vid.currentTime = seekWant; seekWant = null; }
-vid.addEventListener('seeked', () => { seekBusy = false; if (seekWant != null) { doSeek(); return; } const rs = seekRes; seekRes = []; draw(); syncTime(); rs.forEach(r => r()); });
+let seekBusy = false, seekWant = null, seekFast = false, seekRes = [], seekWD = null;
+function seekFrame(f, fast) { f = Math.max(0, Math.min(Math.floor(dur * FPS) - 1, f)); return seekTime((f + .3) / FPS, fast); }
+function seekTime(t, fast) { pause(); seekWant = Math.max(0, Math.min(dur - 1e-3, t)); seekFast = !!fast; const p = new Promise(r => seekRes.push(r)); if (!seekBusy) doSeek(); syncTime(seekWant); return p; }
+function doSeek() {
+  if (seekWant == null) return; const t = seekWant, fast = seekFast; seekWant = null;
+  if (Math.abs(vid.currentTime - t) < 1e-4 && vid.readyState >= 2) { seekDone(); return; }   // same spot: Safari fires no 'seeked'
+  seekBusy = true; clearTimeout(seekWD); seekWD = setTimeout(() => { if (seekBusy) { seekBusy = false; seekDone(); } }, 1500);
+  if (fast && vid.fastSeek) vid.fastSeek(t); else vid.currentTime = t;
+}
+function seekDone() { if (seekWant != null) { doSeek(); return; } const rs = seekRes; seekRes = []; draw(); syncTime(); rs.forEach(r => r()); }
+vid.addEventListener('seeked', () => { clearTimeout(seekWD); seekBusy = false; seekDone(); });
 
 // ---------- drawing: video + line on cv (what gets exported); dots, marks, loupe on ov (screen space) ----------
 function draw() { if (!vid.videoWidth || exporting) return; ctx.drawImage(vid, 0, 0, W, H); drawLine(curT()); drawOverlay(); }
@@ -259,11 +246,31 @@ function drawJog() {
   jx.fillStyle = '#fff'; jx.fillRect(cx - 1, 4, 2, h - 8);
 }
 let J = null;
-jog.addEventListener('pointerdown', e => { if (!dur) return; jog.setPointerCapture(e.pointerId); J = { x: e.clientX, f: shownF }; pause(); });
-jog.addEventListener('pointermove', e => { if (!J) return; const f = Math.max(0, Math.min(Math.floor(dur * FPS) - 1, J.f - Math.round((e.clientX - J.x) / PXF))); if (f !== shownF) seekFrame(f); });
-['pointerup', 'pointercancel'].forEach(ev => jog.addEventListener(ev, () => { J = null; }));
+jog.addEventListener('pointerdown', e => { if (!dur) return; jog.setPointerCapture(e.pointerId); J = { x: e.clientX, t: e.timeStamp, acc: 0, f0: shownF, fast: false }; pause(); });
+jog.addEventListener('pointermove', e => {
+  if (!J) return; const dx = e.clientX - J.x, dt = Math.max(1, e.timeStamp - J.t), v = Math.abs(dx) / dt; J.x = e.clientX; J.t = e.timeStamp;
+  const gain = Math.min(40, 1 + Math.max(0, v - .25) * 18); J.acc += dx / PXF * gain; J.fast = J.fast || gain > 3;
+  const f = Math.max(0, Math.min(Math.floor(dur * FPS) - 1, J.f0 - Math.round(J.acc))); if (f !== shownF) seekFrame(f, gain > 3);
+});
+['pointerup', 'pointercancel'].forEach(ev => jog.addEventListener(ev, () => { if (J && J.fast) seekFrame(shownF); J = null; }));
+// overview bar: the whole clip; drag anywhere to jump
+const ovc = $('ovc'), oc2 = ovc.getContext('2d'); let OV = null;
+function drawOvw() {
+  const r = ovc.getBoundingClientRect(), dpr = window.devicePixelRatio || 1; if (!r.width) return;
+  if (ovc.width !== Math.round(r.width * dpr)) { ovc.width = Math.round(r.width * dpr); ovc.height = Math.round(r.height * dpr); }
+  oc2.setTransform(dpr, 0, 0, dpr, 0, 0); const w = r.width, h = r.height; oc2.clearRect(0, 0, w, h); if (!dur) return;
+  const N = Math.max(1, Math.floor(dur * FPS) - 1), X = f => 6 + (w - 12) * f / N;
+  oc2.fillStyle = 'rgba(255,255,255,.14)'; oc2.fillRect(6, h / 2 - 2, w - 12, 4);
+  oc2.fillStyle = '#ff4f00'; S.pts.forEach(p => oc2.fillRect(X(frame(p.t)) - 1, h / 2 - 5, 2, 10));
+  if (impactT != null) { const x = X(frame(impactT)); oc2.fillStyle = '#ffd23f'; oc2.beginPath(); oc2.moveTo(x, h / 2 + 3); oc2.lineTo(x - 5, h - 1); oc2.lineTo(x + 5, h - 1); oc2.fill(); }
+  const x = X(shownF); oc2.fillStyle = '#fff'; oc2.beginPath(); oc2.arc(x, h / 2, 7, 0, 7); oc2.fill();
+}
+const ovwF = e => { const r = ovc.getBoundingClientRect(); return Math.round(Math.max(0, Math.min(1, (e.clientX - r.left - 6) / (r.width - 12))) * (Math.floor(dur * FPS) - 1)); };
+ovc.addEventListener('pointerdown', e => { if (!dur) return; ovc.setPointerCapture(e.pointerId); OV = 1; pause(); seekFrame(ovwF(e), true); });
+ovc.addEventListener('pointermove', e => { if (OV) { const f = ovwF(e); if (f !== shownF) seekFrame(f, true); } });
+['pointerup', 'pointercancel'].forEach(ev => ovc.addEventListener(ev, e => { if (OV) { OV = null; seekFrame(ovwF(e)); } }));
 function syncTime(t) {
-  shownF = frame(t != null ? t : curT()); $('flabel').textContent = dur ? `${T('frame', shownF)} · ${T('fps', +FPS.toFixed(2))}` : ''; drawJog();
+  shownF = frame(t != null ? t : curT()); $('flabel').textContent = dur ? `${T('frame', shownF)} · ${T('fps', +FPS.toFixed(2))}` : ''; drawJog(); drawOvw();
   $('delCur').disabled = idxAtFrame(shownF) < 0;
 }
 
@@ -335,7 +342,7 @@ let outFile = null, outURL = null, cancel = false, resPick = 1080;
 $('res').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { resPick = +b.dataset.v; segSet('res', resPick); } });
 const prog = (k, txt) => { $('prog').classList.remove('hid'); $('prog').firstElementChild.style.width = (k * 100).toFixed(1) + '%'; $('xmsg').textContent = txt; };
 function seekExact(t) { return new Promise(r => { let done = false; const fin = () => { if (!done) { done = true; r(); } };
-  vid.addEventListener('seeked', function h() { vid.removeEventListener('seeked', h); if (RVFC) { vid.requestVideoFrameCallback(() => fin()); setTimeout(fin, 300); } else fin(); }); vid.currentTime = t; }); }
+  vid.addEventListener('seeked', function h() { vid.removeEventListener('seeked', h); if (RVFC) { vid.requestVideoFrameCallback(() => fin()); setTimeout(fin, 300); } else fin(); }); setTimeout(fin, 2500); vid.currentTime = t; }); }
 async function pickCodec(w, h, fr) { const br = Math.round(Math.min(40e6, w * h * fr * .08));
   for (const c of ['avc1.640034', 'avc1.640033', 'avc1.64002A', 'avc1.640028', 'avc1.4D0034', 'avc1.42003E']) {
     try { const cfg = { codec: c, width: w, height: h, bitrate: br, framerate: fr, avc: { format: 'avc' } }; if ((await VideoEncoder.isConfigSupported(cfg)).supported) return cfg; } catch (e) {} } return null; }
@@ -350,11 +357,11 @@ async function exportRun(kind) {
   const keep = { ctx, W, H, t: curT() }; ctx = oxx; W = nw; H = nh; TC.key = '';
   try {
     const M = window.Mp4Muxer; const vcfg = await pickCodec(nw, nh, fr); if (!vcfg) throw new Error(`H.264 ${nw}×${nh}`);
-    let aud = null, acfg = null;
-    if (kind === 'mp4' && AB && 'AudioEncoder' in window) { try { const AC = window.OfflineAudioContext || window.webkitOfflineAudioContext; const ac = new AC(2, 48000, 48000); aud = await ac.decodeAudioData(AB.slice(0));
+    let aud = null, acfg = null; const pass = kind === 'mp4' && AUD && AUD.frames.length ? AUD : null;
+    if (kind === 'mp4' && !pass && AB && 'AudioEncoder' in window) { try { const AC = window.OfflineAudioContext || window.webkitOfflineAudioContext; const ac = new AC(2, 48000, 48000); aud = await ac.decodeAudioData(AB.slice(0));
       acfg = { codec: 'mp4a.40.2', sampleRate: aud.sampleRate, numberOfChannels: Math.min(2, aud.numberOfChannels), bitrate: 160000 }; if (!(await AudioEncoder.isConfigSupported(acfg)).supported) { aud = null; acfg = null; } } catch (e) { aud = null; acfg = null; } }
     const target = new M.ArrayBufferTarget();
-    const mux = new M.Muxer({ target, video: { codec: 'avc', width: nw, height: nh, frameRate: Math.round(fr) }, audio: acfg ? { codec: 'aac', sampleRate: acfg.sampleRate, numberOfChannels: acfg.numberOfChannels } : undefined, fastStart: 'in-memory', firstTimestampBehavior: 'offset' });
+    const mux = new M.Muxer({ target, video: { codec: 'avc', width: nw, height: nh, frameRate: Math.round(fr) }, audio: pass ? { codec: 'aac', sampleRate: pass.sr, numberOfChannels: pass.ch } : acfg ? { codec: 'aac', sampleRate: acfg.sampleRate, numberOfChannels: acfg.numberOfChannels } : undefined, fastStart: 'in-memory', firstTimestampBehavior: 'cross-track-offset' });
     let err = null; const enc = new VideoEncoder({ output: (c, m) => mux.addVideoChunk(c, m), error: e => err = e }); enc.configure(vcfg);
     for (let i = 0; i < N && !cancel; i++) {
       if (err) throw err;
@@ -365,6 +372,9 @@ async function exportRun(kind) {
       if (i % 3 === 0) prog(i / N, T('rendering', i + 1, N));
     }
     if (cancel) throw 'cancel'; await enc.flush(); enc.close();
+    if (pass) { prog(1, T('audio')); const end = N / fr * 1e6; let first = true;
+      for (const a of pass.frames) { if (a.t < 0 || a.t >= end) continue;
+        mux.addAudioChunkRaw(a.data, 'key', Math.round(a.t), Math.round(a.d), first ? { decoderConfig: { codec: pass.codec, numberOfChannels: pass.ch, sampleRate: pass.sr, description: pass.asc } } : undefined); first = false; } }
     if (aud) { prog(1, T('audio')); let aerr = null; const ae = new AudioEncoder({ output: (c, m) => mux.addAudioChunk(c, m), error: e => aerr = e }); ae.configure(acfg);
       const ch = acfg.numberOfChannels, len = Math.min(aud.length, Math.round(N / fr * aud.sampleRate)), step = 4096;
       for (let o = 0; o < len; o += step) { const n = Math.min(step, len - o), buf = new Float32Array(n * ch); for (let c = 0; c < ch; c++) buf.set(aud.getChannelData(Math.min(c, aud.numberOfChannels - 1)).subarray(o, o + n), c * n);
@@ -374,7 +384,7 @@ async function exportRun(kind) {
     const nm = kind === 'mp4' ? `${base}_tracer.mp4` : `${base}_line_black.mp4`;
     const blob = new Blob([target.buffer], { type: 'video/mp4' }); outFile = new File([blob], nm, { type: 'video/mp4' });
     if (outURL) URL.revokeObjectURL(outURL); outURL = URL.createObjectURL(blob); $('dl').href = outURL; $('dl').download = nm;
-    $('xmsg').textContent = T('ready') + (kind === 'mp4' && !aud ? T('noAudio') : '');
+    $('xmsg').textContent = T('ready') + (kind === 'mp4' && !aud && !pass ? T('noAudio') : '');
     ['share', 'dl'].forEach(i => $(i).classList.remove('hid'));
   } catch (e) { $('xmsg').textContent = e === 'cancel' ? T('cancelled') : T('failed', e && e.message || e); }
   finally { ctx = keep.ctx; W = keep.W; H = keep.H; TC.key = ''; exporting = false; $('cancelExp').classList.add('hid'); $('prog').classList.add('hid');
