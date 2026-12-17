@@ -56,8 +56,9 @@ header h1 b{color:var(--acc)}
 #toast:empty{opacity:0}
 
 /* ---------- transport ---------- */
-#trimBtns{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}#trimBtns .btn{padding:0 4px;white-space:nowrap}
-#ovw{padding:6px 10px 0}#ovc{display:block;width:100%;height:34px;touch-action:none}
+#ovw{padding:4px 10px 0}#ovc{display:block;width:100%;height:38px;touch-action:none}
+#trimRow{display:flex;align-items:center;gap:6px;height:24px;font-size:12px;color:var(--mute)}#trimRow b{flex:1;font-weight:600;color:var(--ink);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#trimRow button{height:24px;padding:0 10px;border-radius:12px;background:var(--panel2);font-size:12px;font-weight:700}
 #transport{display:flex;align-items:center;gap:6px;padding:4px 10px 4px}
 #play{width:44px;height:44px;border-radius:22px;background:var(--panel2);display:grid;place-items:center}
 #jogwrap{flex:1;position:relative;height:44px;border-radius:12px;background:var(--panel);overflow:hidden;touch-action:none}
@@ -136,7 +137,7 @@ input[type=range]{flex:1;accent-color:var(--acc);height:32px}
   <button class="pill" id="lang">EN</button>
  </header>
  <div id="stage"><canvas id="cv" width="1080" height="1920"></canvas><canvas id="ov"></canvas><button id="zoomR" class="hid"></button><div id="toast"></div></div>
- <div id="ovw"><canvas id="ovc"></canvas></div>
+ <div id="ovw"><div id="trimRow"><span data-i="trimL"></span><b id="trimLbl"></b><button id="autoTrim" data-i="autoTrim"></button><button id="trimAll" data-i="trimAll"></button></div><canvas id="ovc"></canvas></div>
  <div id="transport">
   <button id="play" aria-label="Play">▶</button>
   <button class="stepb" id="back" aria-label="Previous frame">‹</button>
@@ -187,9 +188,7 @@ input[type=range]{flex:1;accent-color:var(--acc);height:32px}
    </div>
   </section>
   <section class="p" id="p_exp">
-   <div class="row"><span class="lab" data-i="trim"></span><b id="trimLbl" style="flex:1;text-align:right;font-size:15px"></b></div>
-   <div class="btns" id="trimBtns"><button class="btn" id="setIn" data-i="setIn"></button><button class="btn" id="setOut" data-i="setOut"></button><button class="btn" id="autoTrim" data-i="autoTrim"></button><button class="btn" id="trimAll" data-i="trimAll"></button></div>
-   <p class="note" data-i="trimNote"></p>
+   <p class="note" id="expRange"></p>
    <div class="row"><span class="lab" data-i="res"></span><div class="seg" id="res"><button data-v="1080">1080p</button><button data-v="0" data-i="resOrig"></button></div></div>
    <div class="btns">
     <button class="btn pri" id="expMp4" data-i="expMp4"></button>
@@ -219,10 +218,10 @@ input[type=range]{flex:1;accent-color:var(--acc);height:32px}
 <input type="file" id="file" accept="video/*" multiple class="vh">
 <div id="sheet" class="hid"><div><h3 data-i="vids"></h3><div id="vlist"></div><button class="btn" id="addV" style="width:100%;margin-top:8px">＋ <span data-i="addVids"></span></button></div></div>
 
-<script src="vendor/mp4-muxer.js?v=7" defer></script>
-<script src="i18n.js?v=7"></script>
-<script src="engine.js?v=7"></script>
-<script src="mp4.js?v=7"></script>
-<script src="app.js?v=7"></script>
+<script src="vendor/mp4-muxer.js?v=8" defer></script>
+<script src="i18n.js?v=8"></script>
+<script src="engine.js?v=8"></script>
+<script src="mp4.js?v=8"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>

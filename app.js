@@ -1,5 +1,5 @@
 'use strict';
-const APP_V = 'v7 · 2026-12-17';
+const APP_V = 'v8 · 2026-12-17';
 // Tracer · mobile-first ball-flight tracer. Engine (smoothing, timing, physics, drawLine) lives in engine.js.
 const $ = id => document.getElementById(id);
 const vid = document.createElement('video'); vid.playsInline = true; vid.muted = true; vid.preload = 'auto'; vid.setAttribute('playsinline', '');
@@ -89,7 +89,7 @@ async function load(file) {
   $('start').classList.add('hid'); busy(); Z.z = 1; Z.tx = Z.ty = 0; fitCanvas();
   const f0 = restored && S.pts.length ? frame(S.pts[S.pts.length - 1].t) : impactT != null ? Math.max(0, frame(impactT) - 1) : 0;
   await seekFrame(f0);
-  toast(restored ? T('restored') : impactT != null ? T('hintImpact') : T('hintStart'), 4500);
+  toast(restored ? T('restored') : T('hintTrim'), 6500);
   scheduleFit(); syncAll(); renderVids();
 }
 
@@ -129,7 +129,7 @@ function follow(X, Y) { // keep the newest dot inside the middle of a zoomed vie
 
 // ---------- seeking (coalesced; iOS is slow to seek) ----------
 let seekBusy = false, seekWant = null, seekFast = false, seekRes = [], seekWD = null;
-function seekFrame(f, fast) { f = Math.max(0, Math.min(Math.floor(dur * FPS) - 1, f)); return seekTime((f + .3) / FPS, fast); }
+function seekFrame(f, fast) { f = Math.max(0, Math.min(Math.floor(dur * FPS) - 1, f)); if (S.trim) f = Math.max(Math.ceil(S.trim[0] * FPS - .3), Math.min(Math.floor(S.trim[1] * FPS - .3) - 0, f)); return seekTime((f + .3) / FPS, fast); }
 function seekTime(t, fast) { pause(); seekWant = Math.max(0, Math.min(dur - 1e-3, t)); seekFast = !!fast; const p = new Promise(r => seekRes.push(r)); if (!seekBusy) doSeek(); syncTime(seekWant); return p; }
 function doSeek() {
   if (seekWant == null) return; const t = seekWant, fast = seekFast; seekWant = null;
@@ -260,26 +260,32 @@ function drawOvw() {
   const r = ovc.getBoundingClientRect(), dpr = window.devicePixelRatio || 1; if (!r.width) return;
   if (ovc.width !== Math.round(r.width * dpr)) { ovc.width = Math.round(r.width * dpr); ovc.height = Math.round(r.height * dpr); }
   oc2.setTransform(dpr, 0, 0, dpr, 0, 0); const w = r.width, h = r.height; oc2.clearRect(0, 0, w, h); if (!dur) return;
-  const N = Math.max(1, Math.floor(dur * FPS) - 1), X = f => 6 + (w - 12) * f / N;
-  oc2.fillStyle = 'rgba(255,255,255,.14)'; oc2.fillRect(6, h / 2 - 2, w - 12, 4);
-  const [ta, tb] = clipAB(), xa = X(ta * FPS), xb = X(tb * FPS);
-  if (S.trim) { oc2.fillStyle = 'rgba(255,79,0,.35)'; oc2.fillRect(xa, h / 2 - 2, xb - xa, 4);
-    [xa, xb].forEach((x, k) => { oc2.fillStyle = '#ff4f00'; oc2.beginPath(); oc2.roundRect(x - (k ? 0 : 5), 3, 5, h - 6, 2); oc2.fill(); }); }
+  const N = Math.max(1, Math.floor(dur * FPS) - 1), X = f => PADX + (w - 2 * PADX) * f / N;
+  const [ta, tb] = clipAB(), xa = PADX + (w - 2 * PADX) * ta / dur, xb = PADX + (w - 2 * PADX) * tb / dur;
+  oc2.fillStyle = 'rgba(255,255,255,.10)'; oc2.fillRect(PADX, h / 2 - 2, w - 2 * PADX, 4);
+  oc2.fillStyle = 'rgba(255,255,255,.32)'; oc2.fillRect(xa, h / 2 - 2, xb - xa, 4);
+  oc2.strokeStyle = '#ff4f00'; oc2.lineWidth = 2; oc2.strokeRect(xa, 4, xb - xa, h - 8);
+  [[xa, -1], [xb, 1]].forEach(([x, d]) => { oc2.fillStyle = '#ff4f00'; oc2.beginPath(); oc2.roundRect(d < 0 ? x - 12 : x, 2, 12, h - 4, d < 0 ? [6, 0, 0, 6] : [0, 6, 6, 0]); oc2.fill();
+    oc2.fillStyle = 'rgba(255,255,255,.9)'; oc2.fillRect(x + d * 6 - 1, h / 2 - 6, 2, 12); });
   oc2.fillStyle = '#ff4f00'; S.pts.forEach(p => oc2.fillRect(X(frame(p.t)) - 1, h / 2 - 5, 2, 10));
   if (impactT != null) { const x = X(frame(impactT)); oc2.fillStyle = '#ffd23f'; oc2.beginPath(); oc2.moveTo(x, h / 2 + 3); oc2.lineTo(x - 5, h - 1); oc2.lineTo(x + 5, h - 1); oc2.fill(); }
   const x = X(shownF); oc2.fillStyle = '#fff'; oc2.beginPath(); oc2.arc(x, h / 2, 7, 0, 7); oc2.fill();
 }
-const ovwF = e => { const r = ovc.getBoundingClientRect(); return Math.round(Math.max(0, Math.min(1, (e.clientX - r.left - 6) / (r.width - 12))) * (Math.floor(dur * FPS) - 1)); };
-const ovwX = t => { const r = ovc.getBoundingClientRect(); return r.left + 6 + (r.width - 12) * t / dur; };
+const ovwF = e => { const r = ovc.getBoundingClientRect(); return Math.round(Math.max(0, Math.min(1, (e.clientX - r.left - PADX) / (r.width - 2 * PADX))) * (Math.floor(dur * FPS) - 1)); };
+const PADX = 14, ovwX = t => { const r = ovc.getBoundingClientRect(); return r.left + PADX + (r.width - 2 * PADX) * t / dur; };
+// handles are always there: left = clip start, right = clip end; anywhere else on the bar moves the playhead
 ovc.addEventListener('pointerdown', e => {
   if (!dur) return; ovc.setPointerCapture(e.pointerId); pause(); OV = 1;
-  if (S.trim) { const da = Math.abs(e.clientX - ovwX(S.trim[0])), db = Math.abs(e.clientX - ovwX(S.trim[1])); if (Math.min(da, db) < 18) OV = da <= db ? 'a' : 'b'; }
+  const [a, b] = clipAB(), xa = ovwX(a), xb = ovwX(b);
+  if (e.clientX <= xa + 6 && xa - e.clientX < 26) OV = 'a'; else if (e.clientX >= xb - 6 && e.clientX - xb < 26) OV = 'b';
+  else if (Math.abs(e.clientX - xa) < 12) OV = 'a'; else if (Math.abs(e.clientX - xb) < 12) OV = 'b';
   ovMove(e, true);
 });
 function ovMove(e, fast) {
   const f = ovwF(e);
-  if (OV === 'a' || OV === 'b') { const t = (f + .3) / FPS; S.trim = OV === 'a' ? [Math.min(t, S.trim[1] - .5), S.trim[1]] : [S.trim[0], Math.max(t, S.trim[0] + .5)];
-    S.trim = [Math.max(0, S.trim[0]), Math.min(dur, S.trim[1])]; syncTrim(); seekTime(OV === 'a' ? S.trim[0] : Math.max(S.trim[0], S.trim[1] - 1 / FPS), fast); return; }
+  if (OV === 'a' || OV === 'b') { const t = Math.max(0, Math.min(dur, (f + .3) / FPS)), [a, b] = clipAB();
+    const na = OV === 'a' ? Math.min(t, b - .5) : a, nb = OV === 'b' ? Math.max(t, a + .5) : b;
+    S.trim = na <= .02 && nb >= dur - .02 ? null : [na, nb]; syncTrim(); seekTime(OV === 'a' ? na : Math.max(na, nb - 1 / FPS), fast); return; }
   if (f !== shownF || !fast) seekFrame(f, fast);
 }
 ovc.addEventListener('pointermove', e => { if (OV) ovMove(e, true); });
@@ -287,15 +293,14 @@ ovc.addEventListener('pointermove', e => { if (OV) ovMove(e, true); });
 // clip (trim) range
 function clipAB() { return S.trim && dur ? [Math.max(0, S.trim[0]), Math.min(dur, S.trim[1])] : [0, dur]; }
 const mmss = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
-function syncTrim() { const [a, b] = clipAB(); $('trimLbl').textContent = !dur ? '' : S.trim ? T('trimLen', mmss(a), mmss(b), (b - a).toFixed(1)) : T('trimFull', dur.toFixed(1)); drawOvw(); }
-function setTrim(a, b) { if (!dur) return; a = Math.max(0, Math.min(dur - .5, a)); b = Math.max(a + .5, Math.min(dur, b)); S.trim = a <= .01 && b >= dur - .01 ? null : [a, b]; persist(); syncTrim(); }
-$('setIn').onclick = () => { const t = curT(), [, b] = clipAB(); setTrim(t, b > t + .5 ? b : dur); };
-$('setOut').onclick = () => { const t = curT() + 1 / FPS, [a] = clipAB(); setTrim(a < t - .5 ? a : 0, t); };
+function syncTrim() { const [a, b] = clipAB(), txt = !dur ? '' : S.trim ? T('trimLen', mmss(a), mmss(b), (b - a).toFixed(1)) : T('trimFull', dur.toFixed(1));
+  $('trimLbl').textContent = txt; $('expRange').textContent = dur ? T('expRange', txt) : ''; $('trimAll').disabled = !S.trim; drawOvw(); }
+function setTrim(a, b) { if (!dur) return; a = Math.max(0, Math.min(dur - .5, a)); b = Math.max(a + .5, Math.min(dur, b)); S.trim = a <= .02 && b >= dur - .02 ? null : [a, b]; persist(); syncTrim(); }
 $('trimAll').onclick = () => { S.trim = null; persist(); syncTrim(); };
 $('autoTrim').onclick = () => {
   if (!dur) return; const sm = S.pts.length ? cached().sm : [];
   const start = S.pts.length ? S.pts[0].t : impactT != null ? impactT : curT();
-  const tEnd = sm.length && sm[sm.length - 1].t != null ? sm[sm.length - 1].t : S.pts.length ? S.pts[S.pts.length - 1].t : start + 3;
+  const tEnd = sm.length && sm[sm.length - 1].t != null ? sm[sm.length - 1].t : S.pts.length ? S.pts[S.pts.length - 1].t : start + 4.5;
   setTrim(start - 2, Math.max(tEnd, S.pts.length ? S.pts[S.pts.length - 1].t : 0) + 1.5); seekTime(clipAB()[0]);
 };
 function syncTime(t) {
