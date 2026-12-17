@@ -18,7 +18,7 @@
 :root{--bg:#0d0f0e;--panel:#17191a;--panel2:#202325;--line:#2c3033;--ink:#f3f2ee;--mute:#9a9e9b;--acc:#ff4f00;--ok:#35c27a;
  --st:env(safe-area-inset-top);--sb:env(safe-area-inset-bottom);color-scheme:dark}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Helvetica Neue",sans-serif;overflow:hidden;overscroll-behavior:none}
+html,body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Helvetica Neue",sans-serif;overflow:hidden;overscroll-behavior:none}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
 button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .hid{display:none!important}
@@ -33,11 +33,24 @@ header h1 b{color:var(--acc)}
 .ib:active{background:var(--panel2)}
 .ib[disabled]{opacity:.35}
 .pill{height:32px;padding:0 12px;border-radius:16px;background:var(--panel2);font-size:13px;font-weight:600}
+.ubtn{height:36px;padding:0 13px 0 10px;border-radius:18px;background:var(--panel2);border:1px solid #3a3f43;display:flex;align-items:center;gap:5px;font-size:14px;font-weight:700;color:var(--ink)}
+.ubtn span{font-size:20px;line-height:1;margin-top:-2px}.ubtn:active{background:var(--line)}.ubtn[disabled]{opacity:.3}
+.vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip:rect(0 0 0 0)}
 
 /* ---------- stage ---------- */
-#stage{position:relative;flex:1;display:grid;place-items:center;overflow:hidden;touch-action:none;background:#000}
-#cv{display:block;max-width:100%;max-height:100%;touch-action:none}
-#ov{position:absolute;pointer-events:none}
+#stage{position:relative;flex:1;overflow:hidden;touch-action:none;background:#000}
+#cv{position:absolute;display:block;transform-origin:0 0;touch-action:none;pointer-events:none}
+#ov{position:absolute;left:0;top:0;pointer-events:none}
+#zoomR{position:absolute;left:10px;top:10px;height:32px;padding:0 12px;border-radius:16px;background:rgba(20,22,23,.85);border:1px solid var(--line);font-size:13px;font-weight:700}
+#sheet{position:fixed;inset:0;z-index:7;background:rgba(0,0,0,.5);display:flex;align-items:flex-end}
+#sheet>div{width:100%;max-height:75dvh;overflow-y:auto;background:var(--panel);border-radius:20px 20px 0 0;padding:14px 14px calc(14px + var(--sb))}
+#sheet h3{margin:2px 4px 10px;font-size:17px}
+#vlist button{display:flex;align-items:center;gap:12px;width:100%;padding:8px;border-radius:14px;text-align:left}
+#vlist button[aria-current=true]{background:var(--panel2);outline:2px solid var(--acc)}
+#vlist i{width:40px;height:56px;border-radius:8px;background:#000 center/cover;flex:none}
+#vlist b{display:block;font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#vlist small{color:var(--mute);font-size:13px}
+.btn.x{width:44px;padding:0;font-size:16px}
 #toast{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);max-width:92%;background:rgba(20,22,23,.92);border:1px solid var(--line);
  padding:8px 14px;border-radius:18px;font-size:14px;text-align:center;pointer-events:none;transition:opacity .25s}
 #toast:empty{opacity:0}
@@ -111,11 +124,12 @@ input[type=range]{flex:1;accent-color:var(--acc);height:32px}
 <div id="app">
  <header>
   <h1><b>●</b> Tracer</h1>
-  <button class="ib" id="undo" aria-label="Undo" disabled>↶</button>
-  <button class="ib" id="newv" aria-label="New video">＋</button>
+  <button class="ubtn" id="undo" disabled><span>↶</span><b data-i="undo"></b></button>
+  <button class="pill hid" id="vids"></button>
+  <button class="ib" id="newv" aria-label="Add videos">＋</button>
   <button class="pill" id="lang">EN</button>
  </header>
- <div id="stage"><canvas id="cv" width="1080" height="1920"></canvas><canvas id="ov"></canvas><div id="toast"></div></div>
+ <div id="stage"><canvas id="cv" width="1080" height="1920"></canvas><canvas id="ov"></canvas><button id="zoomR" class="hid"></button><div id="toast"></div></div>
  <div id="transport">
   <button id="play" aria-label="Play">▶</button>
   <button class="stepb" id="back" aria-label="Previous frame">‹</button>
@@ -131,12 +145,14 @@ input[type=range]{flex:1;accent-color:var(--acc);height:32px}
  <div id="panels">
   <section class="p on" id="p_pts">
    <p class="note" id="ptsHint"></p>
-   <div class="row"><span class="lab" data-i="advance"></span><div class="seg" id="adv"><button data-v="0">0</button><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button></div></div>
+   <div class="row"><span class="lab" data-i="advance"></span><div class="seg" id="adv"><button data-v="0" data-i="adv0"></button><button data-v="1">+1</button><button data-v="2">+2</button><button data-v="3">+3</button></div></div>
+   <p class="note" data-i="advNote"></p>
    <div class="btns">
     <button class="btn" id="toImpact" data-i="toImpact"></button>
     <button class="btn" id="delCur" data-i="delCur"></button>
     <button class="btn" id="clear" data-i="clear"></button>
    </div>
+   <p class="note" id="impNote"></p>
    <div class="toggle"><span data-i="showPts"></span><button class="sw2" id="showPts" role="switch" aria-checked="true"></button></div>
   </section>
   <section class="p" id="p_look">
@@ -147,16 +163,17 @@ input[type=range]{flex:1;accent-color:var(--acc);height:32px}
    <div class="row"><label data-i="w1" for="w1"></label><input type="range" id="w1" min="1" max="16" step="0.5"><span class="val" id="o_w1"></span></div>
    <div class="row"><label data-i="glow" for="glow"></label><input type="range" id="glow" min="0" max="30" step="1"><span class="val" id="o_glow"></span></div>
    <div class="row"><span class="lab" data-i="mode"></span><div class="seg" id="mode"><button data-v="full" data-i="modeFull"></button><button data-v="tail" data-i="modeTail"></button></div></div>
+   <div class="row" id="tailRow"><label data-i="tail" for="tail"></label><input type="range" id="tail" min="0.2" max="3" step="0.1"><span class="val" id="o_tail"></span></div>
   </section>
   <section class="p" id="p_pred">
    <div class="toggle"><span><span data-i="predOn"></span><br><small class="note" data-i="predSub"></small></span><button class="sw2" id="predOn" role="switch" aria-checked="false"></button></div>
    <div id="predBox" class="hid">
-    <div class="step"><span class="n" id="n1">1</span><span class="t"><span data-i="stHz"></span><small data-i="stHzSub"></small></span><button class="btn" id="mkHz" data-i="mark"></button></div>
+    <div class="step"><span class="n" id="n1">1</span><span class="t"><span data-i="stHz"></span><small data-i="stHzSub"></small></span><button class="btn" id="mkHz"></button><button class="btn x hid" id="xHz" aria-label="Clear">✕</button></div>
     <div class="step"><span class="n ok">2</span><span class="t" data-i="stLens"></span></div>
     <div class="seg" id="lens"><button data-v="0.36">0.5×</button><button data-v="0.7">1×</button><button data-v="1.4">2×</button><button data-v="2.1">3×</button><button data-v="0.6" data-i="dji"></button></div>
     <div class="step"><span class="n ok">3</span><span class="t" data-i="stCam"></span></div>
     <div class="row"><label data-i="camH" for="camH"></label><input type="range" id="camH" min="0.5" max="3" step="0.05"><span class="val" id="o_camH"></span></div>
-    <div class="step"><span class="n">4</span><span class="t"><span data-i="stApex"></span><small data-i="optional"></small></span><button class="btn" id="mkApex" data-i="mark"></button></div>
+    <div class="step"><span class="n" id="n4">4</span><span class="t"><span data-i="stApex"></span><small data-i="optional"></small></span><button class="btn" id="mkApex"></button><button class="btn x hid" id="xApex" aria-label="Clear">✕</button></div>
     <div class="toggle"><span data-i="carryOn"></span><button class="sw2" id="carryOn" role="switch" aria-checked="false"></button></div>
     <div class="row hid" id="carryRow"><label data-i="carry" for="carry"></label><input type="range" id="carry" min="80" max="330" step="5"><span class="val" id="o_carry"></span></div>
     <div class="fit" id="fitInfo"></div>
@@ -183,11 +200,13 @@ input[type=range]{flex:1;accent-color:var(--acc);height:32px}
   <p id="hSub"></p>
   <ol id="hSteps"></ol>
  </div>
- <label id="pick"><span data-i="pick"></span><input type="file" id="file" accept="video/*" class="hid"></label>
+ <label id="pick"><span data-i="pick"></span><input type="file" id="file0" accept="video/*" multiple class="vh"></label>
  <p class="tiny" data-i="privacy"></p>
  <div id="install" class="hid"></div>
 </div>
 <div id="busy" class="hid"></div>
+<input type="file" id="file" accept="video/*" multiple class="vh">
+<div id="sheet" class="hid"><div><h3 data-i="vids"></h3><div id="vlist"></div><button class="btn" id="addV" style="width:100%;margin-top:8px">＋ <span data-i="addVids"></span></button></div></div>
 
 <script src="vendor/mp4-muxer.js" defer></script>
 <script src="i18n.js"></script>
