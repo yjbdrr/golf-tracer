@@ -1,4 +1,5 @@
 'use strict';
+const APP_V = 'v5 · 2026-12-17';
 // Tracer · mobile-first ball-flight tracer. Engine (smoothing, timing, physics, drawLine) lives in engine.js.
 const $ = id => document.getElementById(id);
 const vid = document.createElement('video'); vid.playsInline = true; vid.muted = true; vid.preload = 'auto'; vid.setAttribute('playsinline', '');
@@ -178,7 +179,7 @@ stage.addEventListener('pointerdown', e => {
   ptrs.set(e.pointerId, sp(e));
   if (ptrs.size === 2) { abortTouch(); const [a, b] = [...ptrs.values()]; PZ = { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], z: Z.z, tx: Z.tx, ty: Z.ty }; gestured = true; return; }
   if (ptrs.size > 2 || gestured) return;
-  if (playing) pause();
+  if (playing) pause(); if (!markK) setPanel(false);
   const s = sp(e), p = fromS(s[0], s[1]), k = W / (B.w * Z.z), cf = frame(curT()), ci = idxAtFrame(cf);
   let mode = markK ? 'mark' : 'set', base = [Math.max(0, Math.min(W, p[0])), Math.max(0, Math.min(H, p[1]))];
   if (!markK && ci >= 0) { const q = toS(S.pts[ci].x * W, S.pts[ci].y * H); if (Math.hypot(q[0] - s[0], q[1] - s[1]) < 34) { mode = 'move'; base = [S.pts[ci].x * W, S.pts[ci].y * H]; } }
@@ -275,8 +276,12 @@ function syncTime(t) {
 }
 
 // ---------- tabs ----------
+// panel collapsed by default so the video gets ~2/3 of the screen; tap a tab to open, the same tab again to close
+function setPanel(open) { $('panels').classList.toggle('closed', !open); $('tabs').classList.toggle('open', open); }
 $('tabs').addEventListener('click', e => { const b = e.target.closest('button[data-p]'); if (!b) return;
-  [...$('tabs').children].forEach(x => x.setAttribute('aria-selected', x === b)); document.querySelectorAll('section.p').forEach(s => s.classList.toggle('on', s.id === 'p_' + b.dataset.p)); });
+  const same = b.getAttribute('aria-selected') === 'true';
+  [...$('tabs').children].forEach(x => x.setAttribute('aria-selected', x === b)); document.querySelectorAll('section.p').forEach(s => s.classList.toggle('on', s.id === 'p_' + b.dataset.p));
+  setPanel(same ? $('panels').classList.contains('closed') : true); });
 
 // ---------- panel: track ----------
 const segSet = (id, v) => [...$(id).children].forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v) === String(v)));
@@ -400,7 +405,7 @@ function syncAll() {
   $('impNote').textContent = dur && impactT == null ? T('impNone', impactWhy) : '';
   $('undo').disabled = !hist.length; syncLook(); syncPred(); syncTime();
 }
-$('lang').onclick = () => { LANG = LANG === 'zh' ? 'en' : 'zh'; try { localStorage.setItem('tracer:lang', LANG); } catch (e) {} applyI18n(); buildPresets(); syncAll(); renderVids(); drawHero(); };
+$('lang').onclick = () => { LANG = LANG === 'zh' ? 'en' : 'zh'; try { localStorage.setItem('tracer:lang', LANG); } catch (e) {} applyI18n(); document.querySelectorAll('.ver').forEach(e => e.textContent = 'Tracer ' + APP_V); buildPresets(); syncAll(); renderVids(); drawHero(); };
 document.addEventListener('keydown', e => { if (!dur || e.target.tagName === 'INPUT') return;
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { $('undo').click(); e.preventDefault(); }
   else if (e.key === 'ArrowLeft') { seekFrame(frame(curT()) - (e.shiftKey ? 5 : 1)); e.preventDefault(); }
@@ -418,7 +423,8 @@ function drawHero() {
 }
 (function init() {
   try { adv = +(localStorage.getItem('tracer:adv') ?? 1); } catch (e) {} segSet('adv', adv); segSet('res', resPick);
-  applyI18n(); buildPresets(); syncAll(); drawHero();
+  applyI18n(); buildPresets(); syncAll(); drawHero(); document.querySelectorAll('.ver').forEach(e => e.textContent = 'Tracer ' + APP_V);
   if (navigator.standalone === false && /iPhone|iPad/.test(navigator.userAgent)) $('install').classList.remove('hid');
-  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol === 'https:') { navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {}); let had = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had) { had = true; return; } if (!dur) location.reload(); else toast(T('newVer'), 8000); }); }
 })();

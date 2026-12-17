@@ -69,7 +69,11 @@ header h1 b{color:var(--acc)}
 #tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:6px 10px}
 #tabs button{height:40px;border-radius:12px;font-size:14px;font-weight:600;color:var(--mute)}
 #tabs button[aria-selected=true]{background:var(--panel2);color:var(--ink)}
-#panels{height:min(36dvh,300px);overflow-y:auto;padding:4px 14px calc(14px + var(--sb));-webkit-overflow-scrolling:touch}
+#tabs button[aria-selected=true]::after{content:' ▴';font-size:10px;color:var(--mute)}
+#tabs.open button[aria-selected=true]::after{content:' ▾'}
+#tabs{padding-bottom:calc(6px + var(--sb))}#tabs.open{padding-bottom:6px}
+#panels.closed{display:none}
+#panels{height:min(38dvh,310px);overflow-y:auto;padding:4px 14px calc(14px + var(--sb));-webkit-overflow-scrolling:touch}
 section.p{display:none}section.p.on{display:block}
 .row{display:flex;align-items:center;gap:10px;min-height:44px}
 .row label,.lab{flex:0 0 auto;font-size:14px;color:var(--mute);min-width:68px}
@@ -144,7 +148,7 @@ input[type=range]{flex:1;accent-color:var(--acc);height:32px}
   <button role="tab" data-p="pred" aria-selected="false" data-i="tabPred"></button>
   <button role="tab" data-p="exp" aria-selected="false" data-i="tabExp"></button>
  </nav>
- <div id="panels">
+ <div id="panels" class="closed">
   <section class="p on" id="p_pts">
    <p class="note" id="ptsHint"></p>
    <div class="row"><span class="lab" data-i="advance"></span><div class="seg" id="adv"><button data-v="0" data-i="adv0"></button><button data-v="1">+1</button><button data-v="2">+2</button><button data-v="3">+3</button></div></div>
@@ -190,6 +194,7 @@ input[type=range]{flex:1;accent-color:var(--acc);height:32px}
    <p class="note" id="expNote" data-i="expNote"></p>
    <div class="prog hid" id="prog"><i></i></div>
    <p class="note" id="xmsg"></p>
+   <p class="note ver" style="opacity:.6"></p>
    <div class="btns hid" id="doneBtns"><button class="btn pri" id="share" data-i="share"></button><a class="btn" id="dl" style="display:inline-grid;place-items:center;text-decoration:none" data-i="download"></a><button class="btn hid" id="cancelExp" data-i="cancel"></button></div>
   </section>
  </div>
@@ -203,17 +208,17 @@ input[type=range]{flex:1;accent-color:var(--acc);height:32px}
   <ol id="hSteps"></ol>
  </div>
  <label id="pick"><span data-i="pick"></span><input type="file" id="file0" accept="video/*" multiple class="vh"></label>
- <p class="tiny" data-i="privacy"></p>
+ <p class="tiny"><span data-i="privacy"></span> · <span class="ver"></span></p>
  <div id="install" class="hid"></div>
 </div>
 <div id="busy" class="hid"></div>
 <input type="file" id="file" accept="video/*" multiple class="vh">
 <div id="sheet" class="hid"><div><h3 data-i="vids"></h3><div id="vlist"></div><button class="btn" id="addV" style="width:100%;margin-top:8px">＋ <span data-i="addVids"></span></button></div></div>
 
-<script src="vendor/mp4-muxer.js" defer></script>
-<script src="i18n.js"></script>
-<script src="engine.js"></script>
-<script src="mp4.js"></script>
-<script src="app.js"></script>
+<script src="vendor/mp4-muxer.js?v=5" defer></script>
+<script src="i18n.js?v=5"></script>
+<script src="engine.js?v=5"></script>
+<script src="mp4.js?v=5"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>
