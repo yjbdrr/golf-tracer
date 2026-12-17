@@ -1,12 +1,12 @@
 'use strict';
-const APP_V = 'v6 · 2026-12-17';
+const APP_V = 'v7 · 2026-12-17';
 // Tracer · mobile-first ball-flight tracer. Engine (smoothing, timing, physics, drawLine) lives in engine.js.
 const $ = id => document.getElementById(id);
 const vid = document.createElement('video'); vid.playsInline = true; vid.muted = true; vid.preload = 'auto'; vid.setAttribute('playsinline', '');
 let W = 1080, H = 1920, dur = 0, FPS = 30, fname = '', fsize = 0, AB = null, AUD = null, playing = false, touching = false, exporting = false, hist = [], impactT = null, impactWhy = '';
 const S = { pts: [], color: '#ffffff', w0: 9, w1: 3, fade: .15, glow: 10, smooth: .5, mode: 'full', tail: .8, silkOn: true, silk: .7, decel: 1.8,
   predOn: false, predLen: .4, predT: 1.2, predDrop: .3, predFade: .35, predFront: .9, lockT: true, predMode: '3d', carry: 220, ua: .58, camH: 1.5, camD: 2.5,
-  lens: .7, carryOn: false, fit: null, p3: { f1: null, f2: null, hy: null, apex: null } };
+  lens: .7, carryOn: false, fit: null, trim: null, p3: { f1: null, f2: null, hy: null, apex: null } };
 const stage = $('stage'), cv = $('cv'); let ctx = cv.getContext('2d');
 const ov = $('ov'), ox = ov.getContext('2d');
 let adv = 1, showPts = true, markK = null, hover = null;
@@ -82,7 +82,7 @@ async function load(file) {
   W = Math.round(vw * sc); H = Math.round(vh * sc); cv.width = W; cv.height = H; dur = vid.duration;
   let pr = { fps: null, audio: null, why: '' }; try { pr = await MP4.probe(file); } catch (e) { pr.why = e.message; }
   FPS = pr.fps || 30; AUD = pr.audio;
-  S.pts = []; S.fit = null; S.p3 = { f1: null, f2: null, hy: null, apex: null }; hist = []; TC.key = ''; markK = null;
+  S.pts = []; S.trim = null; S.fit = null; S.p3 = { f1: null, f2: null, hy: null, apex: null }; hist = []; TC.key = ''; markK = null;
   const restored = restore();
   if (AUD) { try { impactT = strike(await MP4.envelope(AUD)); } catch (e) { impactWhy = ` (${e.message || e.name})`; } }
   else { impactWhy = ` (${pr.why})`; if (file.size < 300e6) { try { AB = await file.arrayBuffer(); impactT = await findImpact(AB); } catch (e) {} } }
@@ -94,7 +94,7 @@ async function load(file) {
 }
 
 // ---------- autosave (per video, in this browser only) ----------
-const KEEP = ['pts', 'color', 'w0', 'w1', 'fade', 'glow', 'mode', 'tail', 'silk', 'predOn', 'camH', 'lens', 'carryOn', 'carry', 'p3'];
+const KEEP = ['trim', 'pts', 'color', 'w0', 'w1', 'fade', 'glow', 'mode', 'tail', 'silk', 'predOn', 'camH', 'lens', 'carryOn', 'carry', 'p3'];
 let saveT = null;
 function persistNow() { clearTimeout(saveT); if (!dur || !fname) return; try { const o = {}; KEEP.forEach(k => o[k] = S[k]); localStorage.setItem(vkey(fname, fsize), JSON.stringify(o)); } catch (e) {} }
 function persist() { clearTimeout(saveT); saveT = setTimeout(persistNow, 300); }
@@ -216,10 +216,10 @@ function setMark(p) { S.p3 = { ...S.p3 }; if (markK === 'hz') S.p3.hy = p[1] / H
 // ---------- transport: play, step, jog strip ----------
 function pause() { if (playing) { vid.pause(); playing = false; $('play').textContent = '▶'; } }
 const RVFC = 'requestVideoFrameCallback' in HTMLVideoElement.prototype;
-function loop() { draw(); syncTime(); if (playing) RVFC ? vid.requestVideoFrameCallback(loop) : requestAnimationFrame(loop); }
+function loop() { if (playing && S.trim && curT() >= S.trim[1]) { pause(); } draw(); syncTime(); if (playing) RVFC ? vid.requestVideoFrameCallback(loop) : requestAnimationFrame(loop); }
 $('play').onclick = () => {
   if (!dur || exporting) return; if (playing) { pause(); draw(); return; }
-  if (curT() >= dur - .05) vid.currentTime = 0; vid.muted = false;
+  const [ta, tb] = clipAB(); if (curT() < ta - .01 || curT() >= tb - .05) vid.currentTime = ta; vid.muted = false;
   const go = () => { playing = true; $('play').textContent = '❚❚'; loop(); };
   vid.play().then(go).catch(() => { vid.muted = true; vid.play().then(go).catch(() => {}); });
 };
@@ -262,14 +262,42 @@ function drawOvw() {
   oc2.setTransform(dpr, 0, 0, dpr, 0, 0); const w = r.width, h = r.height; oc2.clearRect(0, 0, w, h); if (!dur) return;
   const N = Math.max(1, Math.floor(dur * FPS) - 1), X = f => 6 + (w - 12) * f / N;
   oc2.fillStyle = 'rgba(255,255,255,.14)'; oc2.fillRect(6, h / 2 - 2, w - 12, 4);
+  const [ta, tb] = clipAB(), xa = X(ta * FPS), xb = X(tb * FPS);
+  if (S.trim) { oc2.fillStyle = 'rgba(255,79,0,.35)'; oc2.fillRect(xa, h / 2 - 2, xb - xa, 4);
+    [xa, xb].forEach((x, k) => { oc2.fillStyle = '#ff4f00'; oc2.beginPath(); oc2.roundRect(x - (k ? 0 : 5), 3, 5, h - 6, 2); oc2.fill(); }); }
   oc2.fillStyle = '#ff4f00'; S.pts.forEach(p => oc2.fillRect(X(frame(p.t)) - 1, h / 2 - 5, 2, 10));
   if (impactT != null) { const x = X(frame(impactT)); oc2.fillStyle = '#ffd23f'; oc2.beginPath(); oc2.moveTo(x, h / 2 + 3); oc2.lineTo(x - 5, h - 1); oc2.lineTo(x + 5, h - 1); oc2.fill(); }
   const x = X(shownF); oc2.fillStyle = '#fff'; oc2.beginPath(); oc2.arc(x, h / 2, 7, 0, 7); oc2.fill();
 }
 const ovwF = e => { const r = ovc.getBoundingClientRect(); return Math.round(Math.max(0, Math.min(1, (e.clientX - r.left - 6) / (r.width - 12))) * (Math.floor(dur * FPS) - 1)); };
-ovc.addEventListener('pointerdown', e => { if (!dur) return; ovc.setPointerCapture(e.pointerId); OV = 1; pause(); seekFrame(ovwF(e), true); });
-ovc.addEventListener('pointermove', e => { if (OV) { const f = ovwF(e); if (f !== shownF) seekFrame(f, true); } });
-['pointerup', 'pointercancel'].forEach(ev => ovc.addEventListener(ev, e => { if (OV) { OV = null; seekFrame(ovwF(e)); } }));
+const ovwX = t => { const r = ovc.getBoundingClientRect(); return r.left + 6 + (r.width - 12) * t / dur; };
+ovc.addEventListener('pointerdown', e => {
+  if (!dur) return; ovc.setPointerCapture(e.pointerId); pause(); OV = 1;
+  if (S.trim) { const da = Math.abs(e.clientX - ovwX(S.trim[0])), db = Math.abs(e.clientX - ovwX(S.trim[1])); if (Math.min(da, db) < 18) OV = da <= db ? 'a' : 'b'; }
+  ovMove(e, true);
+});
+function ovMove(e, fast) {
+  const f = ovwF(e);
+  if (OV === 'a' || OV === 'b') { const t = (f + .3) / FPS; S.trim = OV === 'a' ? [Math.min(t, S.trim[1] - .5), S.trim[1]] : [S.trim[0], Math.max(t, S.trim[0] + .5)];
+    S.trim = [Math.max(0, S.trim[0]), Math.min(dur, S.trim[1])]; syncTrim(); seekTime(OV === 'a' ? S.trim[0] : Math.max(S.trim[0], S.trim[1] - 1 / FPS), fast); return; }
+  if (f !== shownF || !fast) seekFrame(f, fast);
+}
+ovc.addEventListener('pointermove', e => { if (OV) ovMove(e, true); });
+['pointerup', 'pointercancel'].forEach(ev => ovc.addEventListener(ev, e => { if (OV) { ovMove(e, false); if (OV !== 1) persist(); OV = null; } }));
+// clip (trim) range
+function clipAB() { return S.trim && dur ? [Math.max(0, S.trim[0]), Math.min(dur, S.trim[1])] : [0, dur]; }
+const mmss = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
+function syncTrim() { const [a, b] = clipAB(); $('trimLbl').textContent = !dur ? '' : S.trim ? T('trimLen', mmss(a), mmss(b), (b - a).toFixed(1)) : T('trimFull', dur.toFixed(1)); drawOvw(); }
+function setTrim(a, b) { if (!dur) return; a = Math.max(0, Math.min(dur - .5, a)); b = Math.max(a + .5, Math.min(dur, b)); S.trim = a <= .01 && b >= dur - .01 ? null : [a, b]; persist(); syncTrim(); }
+$('setIn').onclick = () => { const t = curT(), [, b] = clipAB(); setTrim(t, b > t + .5 ? b : dur); };
+$('setOut').onclick = () => { const t = curT() + 1 / FPS, [a] = clipAB(); setTrim(a < t - .5 ? a : 0, t); };
+$('trimAll').onclick = () => { S.trim = null; persist(); syncTrim(); };
+$('autoTrim').onclick = () => {
+  if (!dur) return; const sm = S.pts.length ? cached().sm : [];
+  const start = S.pts.length ? S.pts[0].t : impactT != null ? impactT : curT();
+  const tEnd = sm.length && sm[sm.length - 1].t != null ? sm[sm.length - 1].t : S.pts.length ? S.pts[S.pts.length - 1].t : start + 3;
+  setTrim(start - 2, Math.max(tEnd, S.pts.length ? S.pts[S.pts.length - 1].t : 0) + 1.5); seekTime(clipAB()[0]);
+};
 function syncTime(t) {
   shownF = frame(t != null ? t : curT()); $('flabel').textContent = dur ? `${T('frame', shownF)} · ${T('fps', +FPS.toFixed(2))}` : ''; drawJog(); drawOvw();
   $('delCur').disabled = idxAtFrame(shownF) < 0;
@@ -357,7 +385,7 @@ async function exportRun(kind) {
   pause(); exporting = true; cancel = false; $('doneBtns').classList.remove('hid'); $('cancelExp').classList.remove('hid');
   ['share', 'dl'].forEach(i => $(i).classList.add('hid')); ['expMp4', 'expBlack'].forEach(i => $(i).disabled = true);
   const vw = vid.videoWidth, vh = vid.videoHeight, sc = resPick ? Math.min(1, resPick / Math.min(vw, vh)) : Math.min(1, 2160 / Math.min(vw, vh));
-  const nw = Math.round(vw * sc) & ~1, nh = Math.round(vh * sc) & ~1, fr = Math.min(FPS, 60), N = Math.floor(dur * fr + 1e-6), base = fname.replace(/\.[^.]+$/, '') || 'swing';
+  const nw = Math.round(vw * sc) & ~1, nh = Math.round(vh * sc) & ~1, fr = Math.min(FPS, 60), [t0, t1] = clipAB(), N = Math.floor((t1 - t0) * fr + 1e-6), base = fname.replace(/\.[^.]+$/, '') || 'swing';
   const oc = document.createElement('canvas'); oc.width = nw; oc.height = nh; const oxx = oc.getContext('2d');
   const keep = { ctx, W, H, t: curT() }; ctx = oxx; W = nw; H = nh; TC.key = '';
   try {
@@ -370,19 +398,19 @@ async function exportRun(kind) {
     let err = null; const enc = new VideoEncoder({ output: (c, m) => mux.addVideoChunk(c, m), error: e => err = e }); enc.configure(vcfg);
     for (let i = 0; i < N && !cancel; i++) {
       if (err) throw err;
-      if (kind === 'mp4') { await seekExact(Math.min(dur - 1e-3, (i + .25) / fr)); oxx.drawImage(vid, 0, 0, nw, nh); } else { oxx.fillStyle = '#000'; oxx.fillRect(0, 0, nw, nh); }
-      drawLine(i / fr);
+      if (kind === 'mp4') { await seekExact(Math.min(dur - 1e-3, t0 + (i + .25) / fr)); oxx.drawImage(vid, 0, 0, nw, nh); } else { oxx.fillStyle = '#000'; oxx.fillRect(0, 0, nw, nh); }
+      drawLine(t0 + i / fr);
       const f = new VideoFrame(oc, { timestamp: Math.round(i * 1e6 / fr), duration: Math.round(1e6 / fr) }); enc.encode(f, { keyFrame: i % Math.round(fr) === 0 }); f.close();
       while (enc.encodeQueueSize > 4) await new Promise(r => setTimeout(r, 4));
       if (i % 3 === 0) prog(i / N, T('rendering', i + 1, N));
     }
     if (cancel) throw 'cancel'; await enc.flush(); enc.close();
     if (pass) { prog(1, T('audio')); const end = N / fr * 1e6; let first = true;
-      for (const a of pass.frames) { if (a.t < 0 || a.t >= end) continue;
-        mux.addAudioChunkRaw(a.data, 'key', Math.round(a.t), Math.round(a.d), first ? { decoderConfig: { codec: pass.codec, numberOfChannels: pass.ch, sampleRate: pass.sr, description: pass.asc } } : undefined); first = false; } }
+      for (const a of pass.frames) { const st = a.t - t0 * 1e6; if (st < 0 || st >= end) continue;
+        mux.addAudioChunkRaw(a.data, 'key', Math.round(st), Math.round(a.d), first ? { decoderConfig: { codec: pass.codec, numberOfChannels: pass.ch, sampleRate: pass.sr, description: pass.asc } } : undefined); first = false; } }
     if (aud) { prog(1, T('audio')); let aerr = null; const ae = new AudioEncoder({ output: (c, m) => mux.addAudioChunk(c, m), error: e => aerr = e }); ae.configure(acfg);
-      const ch = acfg.numberOfChannels, len = Math.min(aud.length, Math.round(N / fr * aud.sampleRate)), step = 4096;
-      for (let o = 0; o < len; o += step) { const n = Math.min(step, len - o), buf = new Float32Array(n * ch); for (let c = 0; c < ch; c++) buf.set(aud.getChannelData(Math.min(c, aud.numberOfChannels - 1)).subarray(o, o + n), c * n);
+      const ch = acfg.numberOfChannels, o0 = Math.round(t0 * aud.sampleRate), len = Math.min(aud.length - o0, Math.round(N / fr * aud.sampleRate)), step = 4096;
+      for (let o = 0; o < len; o += step) { const n = Math.min(step, len - o), buf = new Float32Array(n * ch); for (let c = 0; c < ch; c++) buf.set(aud.getChannelData(Math.min(c, aud.numberOfChannels - 1)).subarray(o0 + o, o0 + o + n), c * n);
         const d = new AudioData({ format: 'f32-planar', sampleRate: aud.sampleRate, numberOfFrames: n, numberOfChannels: ch, timestamp: Math.round(o / aud.sampleRate * 1e6), data: buf }); ae.encode(d); d.close(); }
       await ae.flush(); ae.close(); if (aerr) throw aerr; }
     prog(1, T('saving')); mux.finalize();
@@ -403,7 +431,7 @@ function syncAll() {
   $('ptsHint').textContent = S.pts.length ? T('hintNext', S.pts.length) : (impactT != null ? T('hintImpact') : T('hintStart'));
   $('toImpact').classList.toggle('hid', impactT == null); $('clear').disabled = !S.pts.length;
   $('impNote').textContent = dur && impactT == null ? T('impNone', impactWhy) : '';
-  $('undo').disabled = !hist.length; syncLook(); syncPred(); syncTime();
+  $('undo').disabled = !hist.length; syncLook(); syncPred(); syncTime(); syncTrim();
 }
 $('lang').onclick = () => { LANG = LANG === 'zh' ? 'en' : 'zh'; try { localStorage.setItem('tracer:lang', LANG); } catch (e) {} applyI18n(); document.querySelectorAll('.ver').forEach(e => e.textContent = 'Tracer ' + APP_V); buildPresets(); syncAll(); renderVids(); drawHero(); };
 document.addEventListener('keydown', e => { if (!dur || e.target.tagName === 'INPUT') return;
