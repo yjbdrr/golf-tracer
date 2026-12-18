@@ -114,6 +114,10 @@ a milestone row (time, version, Junbo's exact words, what changed / what went wr
 twist if there is one, usable numbers and quotes, and before/after screenshots (upload to the doc). Save Junbo's own
 screenshots/recordings there too. When he says something is wrong, capture the broken state before fixing it.
 
+## Open briefs
+
+- `docs/LOVE_ME_BRIEF.md` — LOVE me tracer film (music-synced 4-shot montage with the ball drawing the V of LOVE): final v11 parameters, Junbo's requests, and the Tracer features it needs.
+
 ## Version history
 
 v1 PWA from the desktop editor · v2 iOS long-press fix, pinch zoom, multi-video, clearer panels · v3 seek watchdog,
