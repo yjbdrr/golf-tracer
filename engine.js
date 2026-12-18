@@ -25,6 +25,14 @@ function solve(M,b){const n=b.length,A=M.map((r,i)=>[...r,b[i]]);
  for(let i=0;i<n;i++){let p=i;for(let r=i+1;r<n;r++)if(Math.abs(A[r][i])>Math.abs(A[p][i]))p=r;[A[i],A[p]]=[A[p],A[i]];
   for(let r=0;r<n;r++)if(r!=i){const f=A[r][i]/A[i][i];for(let c=i;c<=n;c++)A[r][c]-=f*A[i][c]}}
  return A.map((r,i)=>r[n]/r[i])}
+// centripetal Catmull-Rom through every dot (alpha 0.5: no loops, no overshoot), ~400 points spread by length
+function throughDots(P){const m=P.length,ext=[[2*P[0][0]-P[1][0],2*P[0][1]-P[1][1]],...P,[2*P[m-1][0]-P[m-2][0],2*P[m-1][1]-P[m-2][1]]];
+ const seg=[];let tot=0;for(let i=0;i<m-1;i++){const l=Math.hypot(P[i+1][0]-P[i][0],P[i+1][1]-P[i][1]);seg.push(l);tot+=l}
+ const out=[P[0].slice()],dd=(a,b)=>Math.max(1e-6,Math.pow(Math.hypot(b[0]-a[0],b[1]-a[1]),.5));
+ for(let i=0;i<m-1;i++){const p0=ext[i],p1=ext[i+1],p2=ext[i+2],p3=ext[i+3],t1=dd(p0,p1),t2=t1+dd(p1,p2),t3=t2+dd(p2,p3),n=Math.max(4,Math.round(400*seg[i]/(tot||1)));
+  for(let j=1;j<=n;j++){const t=t1+(t2-t1)*j/n,L=(a,b,ta,tb)=>[(a[0]*(tb-t)+b[0]*(t-ta))/(tb-ta),(a[1]*(tb-t)+b[1]*(t-ta))/(tb-ta)];
+   const A1=L(p0,p1,0,t1),A2=L(p1,p2,t1,t2),A3=L(p2,p3,t2,t3),B1=L(A1,A2,0,t2),B2=L(A2,A3,t1,t3);out.push(L(B1,B2,t1,t2))}}
+ return out}
 function silkTrack(){
  const K=S.pts,m=K.length,P=K.map(p=>[p.x*W,p.y*H]);
  const tau=K.map((_,i)=>i/Math.max(1,m-1));
@@ -34,7 +42,8 @@ function silkTrack(){
   for(let r=0;r<n;r++){bx[r]+=a[r+1]*rx;by[r]+=a[r+1]*ry;for(let c=0;c<n;c++)M[r][c]+=a[r+1]*a[c+1]}}
  for(let r=0;r<n;r++)M[r][r]+=1e-6;
  const cx=solve(M.map(r=>[...r]),bx),cy=solve(M.map(r=>[...r]),by),C=[P[0],...cx.map((x,i)=>[x,cy[i]]),P[m-1]];
- const pts=[];for(let j=0;j<=400;j++){const b=basis(N,j/400);let x=0,y=0;for(let i=0;i<N;i++){x+=b[i]*C[i][0];y+=b[i]*C[i][1]}pts.push([x,y])}
+ let pts=[];if(S.silk<.01)pts=throughDots(P); // default: the line goes exactly through every dot
+ else for(let j=0;j<=400;j++){const b=basis(N,j/400);let x=0,y=0;for(let i=0;i<N;i++){x+=b[i]*C[i][0];y+=b[i]*C[i][1]}pts.push([x,y])}
  if(S.predOn&&S.predMode=='3d'){const r=track3D(pts);if(r)return r}
  if(S.lockT){const tv=nodeTimes(pts);if(tv){const out=pts.map((q,j)=>({x:q[0],y:q[1],t:tv[j]}));
   if(S.predOn&&S.predMode!='3d'){const ext=extendGeom(pts),M=ext.length,tl=tv[tv.length-1];ext.forEach((q,j)=>out.push({x:q[0],y:q[1],t:tl+S.predT*(1-Math.sqrt(1-(j+1)/M)),pred:true}))}
@@ -80,7 +89,7 @@ function extendGeom(pts){
  for(let j=0;j<M;j++){const nx=dx*c-dy*sn,ny=dx*sn+dy*c;dx=nx;dy=ny+g;const l=Math.hypot(dx,dy)||1;dx/=l;dy/=l;x+=ds*dx;y+=ds*dy;out.push([x,y])}
  return out}
 function track(){
- if(S.silkOn&&S.pts.length>=4)return silkTrack();
+ if(S.silkOn&&S.pts.length>=(S.silk<.01?3:4))return silkTrack();
  const sm=samples();if(!S.predOn||sm.length<3)return sm;
  if(S.predMode=='3d'){const r=track3D(sm.map(p=>[p.x,p.y]));return r||sm}
  const ext=extendGeom(sm.map(p=>[p.x,p.y])),t1=sm[sm.length-1].t,M=ext.length;
@@ -155,20 +164,15 @@ function scheduleFit(){
  clearTimeout(fitTimer);fitTimer=setTimeout(()=>{fitTimer=null;if(touching||exporting){scheduleFit();return}
   fitBusy=true;onFit();setTimeout(()=>{const r=runFit();fitBusy=false;S.fit=r;onFit();draw()},30)},350)}
 function track3D(G){
- const F=S.fit;if(!F)return null;
- const c=makeCam(W,H,F.lens,F.hc,F.hy==null?null:F.hy*H),sim=pSim(F.q,F.p0),T=sim.T,Pp=sim.P,K=S.pts,t0=F.t0;
- const nt=[],rx=[],ry=[];
- for(const k of K){const tt=k.t-t0;if(tt<0||tt>T[T.length-1])continue;if(nt.length&&tt<=nt[nt.length-1]+1e-6)continue;const s_=camProj(c,posAt(sim,tt));nt.push(tt);rx.push(k.x*W-s_[0]);ry.push(k.y*H-s_[1])}
- if(nt.length<2)return null;
- const tL=nt[nt.length-1],span=Math.max(.1,T[T.length-1]-tL),lam=S.silk,h=.02+.1*lam,wE=(1-lam)**3;
- const ts=[];for(let j=0;j<T.length;j++)if(T[j]<tL)ts.push(T[j]);for(const t of nt)ts.push(t);ts.sort((a,b)=>a-b);
- const ex=pchip(nt,rx,ts),ey=pchip(nt,ry,ts);
- const sm=t=>{let sw=0,sx=0,sy=0;for(let i=0;i<nt.length;i++){const w=Math.exp(-((t-nt[i])**2)/(2*h*h))*(i==0?5:1);sw+=w;sx+=w*rx[i];sy+=w*ry[i]}return[sx/sw,sy/sw]};
- const out=[];let last=null;
- ts.forEach((t,j)=>{if(last!==null&&t-last<1e-9)return;last=t;const q=camProj(c,posAt(sim,t)),g=sm(t);out.push({x:q[0]+wE*ex[j]+(1-wE)*g[0],y:q[1]+wE*ey[j]+(1-wE)*g[1],t:t+t0})});
- const gL=sm(tL),eL=[wE*rx[rx.length-1]+(1-wE)*gL[0],wE*ry[ry.length-1]+(1-wE)*gL[1]];
- for(let j=0;j<T.length;j++){if(T[j]<=tL)continue;const q=camProj(c,Pp[j]),k=Math.exp(-(T[j]-tL)/(.15*span));out.push({x:q[0]+eL[0]*k,y:q[1]+eL[1]*k,t:T[j]+t0,pred:true})}
- PH_LAND=camProj(c,Pp[Pp.length-1]);return out}
+ // up to the last dot the line follows the dots (G); the physics fit only continues it past the last dot
+ const F=S.fit;if(!F)return null;const K=S.pts;if(K.length<2)return null;
+ const tv=nodeTimes(G);if(!tv)return null;const out=G.map((q,j)=>({x:q[0],y:q[1],t:tv[j]}));
+ const c=makeCam(W,H,F.lens,F.hc,F.hy==null?null:F.hy*H),sim=pSim(F.q,F.p0),T=sim.T,Pp=sim.P,t0=F.t0,tL=K[K.length-1].t-t0;
+ PH_LAND=camProj(c,Pp[Pp.length-1]);
+ if(tL>=T[T.length-1]-1e-6)return out; // dots already go past the simulated landing
+ const q0=camProj(c,posAt(sim,tL)),last=G[G.length-1],eL=[last[0]-q0[0],last[1]-q0[1]],span=Math.max(.1,T[T.length-1]-tL);
+ for(let j=0;j<T.length;j++){if(T[j]<=tL+1e-6)continue;const q=camProj(c,Pp[j]),k=Math.exp(-(T[j]-tL)/(.15*span));out.push({x:q[0]+eL[0]*k,y:q[1]+eL[1]*k,t:T[j]+t0,pred:true})}
+ return out}
 
 // ---------- line drawing ----------
 let TC={key:'',sm:null,s:null};

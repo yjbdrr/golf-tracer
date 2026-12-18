@@ -68,7 +68,10 @@ Users: Junbo plus friends he shares the link with (mostly iPhone, mostly in Chin
   Export draws video+line on its own canvas (default `out`).
 - "After a dot" auto-advance 0/+1/+2/+3 frames. Undo is a labelled button.
 - Frame strip speeds up with drag speed (up to 40×); overview bar jumps anywhere.
+- **The line goes through every dot (v14, Junbo).** Default 丝滑度 = 0 → centripetal Catmull-Rom through all dots
+  (`throughDots`); >0 → the old least-squares B-spline that only pins the ends. Saves from ≤v13 are migrated to 0 (`silkV`).
 - Prediction is physics-only: horizon (toggle / redo / clear), lens, camera height, optional apex and carry.
+  Up to the last dot the line is the dots path; the physics fit only continues it after the last dot (`track3D`).
 - **Camera shake (v11, always on since v12 — Junbo: no switch):** status row "镜头晃动对齐" + "先预览" button in the Dots panel. Dots stay stored in their own frame;
   `withScene()` maps them into scene coords (first analysed frame) before smoothing/fitting, and `drawLine(t, tc)` draws
   through the pose of the frame on screen. Analysis runs automatically on the first Play and before export (or via "先预览") over clip ∪ dots,
@@ -102,4 +105,4 @@ Users: Junbo plus friends he shares the link with (mostly iPhone, mostly in Chin
 v1 PWA from the desktop editor · v2 iOS long-press fix, pinch zoom, multi-video, clearer panels · v3 seek watchdog,
 fast scrub, overview bar, AAC passthrough audio · v5 no-store cache, collapsible panel, version label · v6 fixed
 layout height · v7 trim in Export · v8 trim handles on the bar as step one · v9 Claude-artifact save path ·
-v10 montage export, include/reorder in the list · v11 line sticks to the scene when the camera shakes/pans (motion.js) · v12 alignment always on, ribbon line (no diamond pattern), 3× export bitrate · v13 line drawn at screen resolution in preview, auto-align on first Play, one thickness slider.
+v10 montage export, include/reorder in the list · v11 line sticks to the scene when the camera shakes/pans (motion.js) · v12 alignment always on, ribbon line (no diamond pattern), 3× export bitrate · v13 line drawn at screen resolution in preview, auto-align on first Play, one thickness slider · v14 line passes through every dot (also with prediction).

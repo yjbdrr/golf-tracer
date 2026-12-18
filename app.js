@@ -1,5 +1,5 @@
 'use strict';
-const APP_V = 'v13 · 2026-12-18';
+const APP_V = 'v14 · 2026-12-18';
 // Inside a Claude artifact the page is sandboxed: no service worker, Web Share or <a download>; saving goes through claude.use('downloads')
 const IN_CLAUDE = !!(window.claude && window.claude.use), SITE = 'https://yjbdrr.github.io/golf-tracer/';
 const FEEDBACK_URL = ''; // public Notion form of the 'Tracer 用户反馈' database; the Feedback links stay hidden while empty
@@ -9,7 +9,7 @@ const $ = id => document.getElementById(id);
 const vid = document.createElement('video'); vid.playsInline = true; vid.muted = true; vid.preload = 'auto'; vid.setAttribute('playsinline', '');
 let analyzing = false, lastMT = null;
 let W = 1080, H = 1920, dur = 0, FPS = 30, fname = '', fsize = 0, AB = null, AUD = null, playing = false, touching = false, exporting = false, hist = [], impactT = null, impactWhy = '';
-const S = { pts: [], color: '#ffffff', w0: 9, w1: 3, thick: 1, fade: .15, glow: 10, smooth: .5, mode: 'full', tail: .8, silkOn: true, silk: .7, decel: 1.8,
+const S = { pts: [], color: '#ffffff', w0: 9, w1: 3, thick: 1, fade: .15, glow: 10, smooth: .5, mode: 'full', tail: .8, silkOn: true, silk: 0, silkV: 2, decel: 1.8,
   predOn: false, predLen: .4, predT: 1.2, predDrop: .3, predFade: .35, predFront: .9, lockT: true, predMode: '3d', carry: 220, ua: .58, camH: 1.5, camD: 2.5,
   lens: .7, carryOn: false, fit: null, trim: null, camOn: true, cam: null, p3: { f1: null, f2: null, hy: null, apex: null } };
 const stage = $('stage'), cv = $('cv'); let ctx = cv.getContext('2d');
@@ -110,11 +110,11 @@ async function load(file, quiet) {
 }
 
 // ---------- autosave (per video, in this browser only) ----------
-const KEEP = ['trim', 'pts', 'cam', 'color', 'w0', 'w1', 'thick', 'fade', 'glow', 'mode', 'tail', 'silk', 'predOn', 'camH', 'lens', 'carryOn', 'carry', 'p3'];
+const KEEP = ['trim', 'pts', 'cam', 'color', 'w0', 'w1', 'thick', 'fade', 'glow', 'mode', 'tail', 'silk', 'silkV', 'predOn', 'camH', 'lens', 'carryOn', 'carry', 'p3'];
 let saveT = null;
 function persistNow() { clearTimeout(saveT); if (!dur || !fname) return; try { const o = {}; KEEP.forEach(k => o[k] = S[k]); localStorage.setItem(vkey(fname, fsize), JSON.stringify(o)); } catch (e) {} }
 function persist() { clearTimeout(saveT); saveT = setTimeout(persistNow, 300); }
-function restore() { try { const o = JSON.parse(localStorage.getItem(vkey(fname, fsize)) || 'null'); if (!o) return false; KEEP.forEach(k => { if (o[k] !== undefined) S[k] = o[k]; }); return true; } catch (e) { return false; } }
+function restore() { try { const o = JSON.parse(localStorage.getItem(vkey(fname, fsize)) || 'null'); if (!o) return false; KEEP.forEach(k => { if (o[k] !== undefined) S[k] = o[k]; }); if (o.silkV !== 2) { S.silk = 0; S.silkV = 2; } return true; } catch (e) { return false; } }
 addEventListener('pagehide', persistNow);
 
 // ---------- view: base fit + pinch zoom/pan (CSS transform on the video canvas) ----------
@@ -378,7 +378,7 @@ function buildPresets() {
 $('presets').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; Object.assign(S, PRESETS[b.dataset.k]); persist(); syncLook(); draw(); });
 $('sw').innerHTML = COLORS.map(c => `<button style="background:${c}" data-c="${c}" aria-label="${c}"></button>`).join('');
 $('sw').addEventListener('click', e => { const c = e.target.dataset.c; if (c) { S.color = c; persist(); syncLook(); draw(); } });
-const fmt = (k, v) => k === 'thick' ? (+v).toFixed(1) + '×' : k === 'camH' ? (+v).toFixed(1) + 'm' : k === 'tail' ? (+v).toFixed(1) + 's' : (+v).toFixed(k === 'silk' ? 2 : k === 'glow' || k === 'carry' ? 0 : 1);
+const fmt = (k, v) => k === 'silk' && +v < .01 ? T('silk0') : k === 'thick' ? (+v).toFixed(1) + '×' : k === 'camH' ? (+v).toFixed(1) + 'm' : k === 'tail' ? (+v).toFixed(1) + 's' : (+v).toFixed(k === 'silk' ? 2 : k === 'glow' || k === 'carry' ? 0 : 1);
 const SL = ['silk', 'thick', 'glow', 'tail', 'camH', 'carry'];
 SL.forEach(k => $(k).addEventListener('input', e => { S[k] = +e.target.value; $('o_' + k).textContent = fmt(k, S[k]); TC.key = ''; if (k === 'camH' || k === 'carry') scheduleFit(); persist(); draw(); }));
 $('mode').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { S.mode = b.dataset.v; persist(); syncLook(); draw(); } });
