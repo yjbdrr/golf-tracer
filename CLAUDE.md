@@ -57,6 +57,9 @@ Users: Junbo plus friends he shares the link with (mostly iPhone, mostly in Chin
 
 ## How the UI works (product decisions from Junbo)
 
+- **First-run guide (v15):** after the first video loads, a 7-step spotlight tour (`TOUR` in app.js: trim bar → frame strip →
+  press-to-dot → keep dotting → play → tabs → "?"). Shown once (`tracer:tour` in localStorage); "?" in the header replays it.
+  Texts are `t1a…t7b` in i18n.js — keep them in sync when the UI changes.
 - **Flow: trim first, then dots.** Orange bracket handles at both ends of the overview bar from the moment a video
   loads; dragging one shows that frame (that's how people find the pre-swing frame). Playhead and stepping stay
   inside the clip. Clip row above the bar: range, Auto (impact −2 s … flight end +1.5 s), Whole.
@@ -105,4 +108,4 @@ Users: Junbo plus friends he shares the link with (mostly iPhone, mostly in Chin
 v1 PWA from the desktop editor · v2 iOS long-press fix, pinch zoom, multi-video, clearer panels · v3 seek watchdog,
 fast scrub, overview bar, AAC passthrough audio · v5 no-store cache, collapsible panel, version label · v6 fixed
 layout height · v7 trim in Export · v8 trim handles on the bar as step one · v9 Claude-artifact save path ·
-v10 montage export, include/reorder in the list · v11 line sticks to the scene when the camera shakes/pans (motion.js) · v12 alignment always on, ribbon line (no diamond pattern), 3× export bitrate · v13 line drawn at screen resolution in preview, auto-align on first Play, one thickness slider · v14 line passes through every dot (also with prediction).
+v10 montage export, include/reorder in the list · v11 line sticks to the scene when the camera shakes/pans (motion.js) · v12 alignment always on, ribbon line (no diamond pattern), 3× export bitrate · v13 line drawn at screen resolution in preview, auto-align on first Play, one thickness slider · v14 line passes through every dot (also with prediction) · v15 first-run guide + "?" button.

@@ -126,6 +126,12 @@ input[type=range]{flex:1;accent-color:var(--acc);height:32px}
 #pick{height:56px;border-radius:18px;background:var(--acc);color:#fff;font-size:17px;font-weight:700;display:grid;place-items:center;margin-top:18px}
 #start .tiny{font-size:12px;color:var(--mute);text-align:center;margin-top:10px}
 #install{font-size:13px;color:var(--mute);background:var(--panel);border-radius:12px;padding:10px 12px;margin-top:12px}
+/* first-run guide: a spotlight on one control + a bubble */
+#tour{position:fixed;inset:0;z-index:20}
+#tspot{position:fixed;border-radius:14px;border:2px solid var(--acc);box-shadow:0 0 0 200vmax rgba(0,0,0,.66);transition:all .28s ease;pointer-events:none}
+#tbub{position:fixed;left:14px;right:14px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px 16px 12px;box-shadow:0 12px 32px rgba(0,0,0,.55);transition:top .28s ease}
+#tbub small{display:block;color:var(--acc);font-weight:700;font-size:12px;letter-spacing:.04em}#tbub b{display:block;font-size:18px;margin:2px 0 4px}#tbub p{margin:0 0 12px;color:#d6d6d2;font-size:15px;line-height:1.5}
+.tbtns{display:flex;gap:8px;align-items:center}.tbtns #tskip{margin-right:auto;color:var(--mute);font-size:14px;padding:8px 4px}
 #busy{position:fixed;inset:0;background:rgba(0,0,0,.6);display:grid;place-items:center;z-index:9;font-size:15px}
 </style>
 </head>
@@ -135,6 +141,7 @@ input[type=range]{flex:1;accent-color:var(--acc);height:32px}
   <h1><b>●</b> Tracer</h1>
   <button class="ubtn" id="undo" disabled><span>↶</span><b data-i="undo"></b></button>
   <button class="pill hid" id="vids"></button>
+  <button class="ib" id="help" aria-label="Guide">?</button>
   <button class="ib" id="newv" aria-label="Add videos">＋</button>
   <button class="pill" id="lang">EN</button>
  </header>
@@ -219,14 +226,15 @@ input[type=range]{flex:1;accent-color:var(--acc);height:32px}
  <div id="install" class="hid"></div>
 </div>
 <div id="busy" class="hid"></div>
+<div id="tour" class="hid"><div id="tspot"></div><div id="tbub"><small id="tnum"></small><b id="ttit"></b><p id="ttxt"></p><div class="tbtns"><button id="tskip" data-i="tSkip"></button><button class="btn" id="tback" data-i="tBack"></button><button class="btn pri" id="tnext"></button></div></div></div>
 <input type="file" id="file" accept="video/*" multiple class="vh">
 <div id="sheet" class="hid"><div><h3 data-i="vids"></h3><div id="vlist"></div><button class="btn" id="addV" style="width:100%;margin-top:8px">＋ <span data-i="addVids"></span></button></div></div>
 
-<script src="vendor/mp4-muxer.js?v=14" defer></script>
-<script src="i18n.js?v=14"></script>
-<script src="motion.js?v=14"></script>
-<script src="engine.js?v=14"></script>
-<script src="mp4.js?v=14"></script>
-<script src="app.js?v=14"></script>
+<script src="vendor/mp4-muxer.js?v=15" defer></script>
+<script src="i18n.js?v=15"></script>
+<script src="motion.js?v=15"></script>
+<script src="engine.js?v=15"></script>
+<script src="mp4.js?v=15"></script>
+<script src="app.js?v=15"></script>
 </body>
 </html>

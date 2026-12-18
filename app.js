@@ -1,5 +1,5 @@
 'use strict';
-const APP_V = 'v14 · 2026-12-18';
+const APP_V = 'v15 · 2026-12-18';
 // Inside a Claude artifact the page is sandboxed: no service worker, Web Share or <a download>; saving goes through claude.use('downloads')
 const IN_CLAUDE = !!(window.claude && window.claude.use), SITE = 'https://yjbdrr.github.io/golf-tracer/';
 const FEEDBACK_URL = ''; // public Notion form of the 'Tracer 用户反馈' database; the Feedback links stay hidden while empty
@@ -105,7 +105,7 @@ async function load(file, quiet) {
   $('start').classList.add('hid'); busy(); Z.z = 1; Z.tx = Z.ty = 0; fitCanvas();
   const f0 = restored && S.pts.length ? frame(S.pts[S.pts.length - 1].t) : impactT != null ? Math.max(0, frame(impactT) - 1) : 0;
   await seekFrame(f0);
-  toast(restored ? T('restored') : T('hintTrim'), 6500);
+  toast(restored ? T('restored') : T('hintTrim'), 6500); maybeTour();
   scheduleFit(); syncAll(); renderVids(); return true;
 }
 
@@ -541,6 +541,36 @@ $('expMp4').onclick = () => exportRun('mp4'); $('expBlack').onclick = () => expo
 $('share').onclick = async () => { if (!outFile) return;
   if (IN_CLAUDE) { if (!DL) return; try { await DL.save({ filename: outFile.name, data: outFile }); } catch (e) { if (e && e.code !== 'declined') $('xmsg').textContent = T('noSaveHere', SITE); } return; }
   try { if (navigator.canShare && navigator.canShare({ files: [outFile] })) await navigator.share({ files: [outFile] }); else $('dl').click(); } catch (e) {} };
+
+// ---------- first-run guide: spotlight each control in the order you use them ----------
+const TOUR = [
+  { el: () => $('ovw'), k: 1, pre: () => setPanel(false) },
+  { el: () => $('jogwrap'), k: 2 },
+  { el: () => $('stage'), k: 3 },
+  { el: () => $('stage'), k: 4 },
+  { el: () => $('play'), k: 5 },
+  { el: () => $('tabs'), k: 6 },
+  { el: () => $('help'), k: 7 },
+];
+let tourI = -1;
+function tourShow(i) {
+  tourI = i; const st = TOUR[i]; if (st.pre) st.pre(); toast(''); $('tour').classList.remove('hid');
+  const r = st.el().getBoundingClientRect(), pad = 6, sp = $('tspot');
+  Object.assign(sp.style, { left: r.left - pad + 'px', top: r.top - pad + 'px', width: r.width + 2 * pad + 'px', height: r.height + 2 * pad + 'px' });
+  $('tnum').textContent = `${i + 1} / ${TOUR.length}`; $('ttit').textContent = T('t' + st.k + 'a'); $('ttxt').textContent = T('t' + st.k + 'b');
+  $('tnext').textContent = i === TOUR.length - 1 ? T('tDone') : T('tNext'); $('tback').classList.toggle('hid', i === 0);
+  const b = $('tbub'), vh = innerHeight; b.style.top = '0px'; const bh = b.offsetHeight;
+  // bubble below the spotlight if it fits, else above it, else pinned to the bottom
+  let top = r.bottom + pad + 12; if (top + bh > vh - 12) top = r.top - pad - 12 - bh; if (top < 12) top = vh - bh - 16;
+  b.style.top = top + 'px';
+}
+function tourEnd() { $('tour').classList.add('hid'); tourI = -1; try { localStorage.setItem('tracer:tour', '1'); } catch (e) {} }
+$('tnext').onclick = () => tourI < TOUR.length - 1 ? tourShow(tourI + 1) : tourEnd();
+$('tback').onclick = () => tourI > 0 && tourShow(tourI - 1);
+$('tskip').onclick = tourEnd;
+$('help').onclick = () => { if (!dur) { toast(T('tNeedVid')); return; } tourShow(0); };
+addEventListener('resize', () => { if (tourI >= 0) tourShow(tourI); });
+function maybeTour() { let seen = null; try { seen = localStorage.getItem('tracer:tour'); } catch (e) {} if (!seen && !IN_CLAUDE) setTimeout(() => tourShow(0), 400); }
 
 // ---------- misc ----------
 function syncAll() {
