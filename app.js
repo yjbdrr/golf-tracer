@@ -1,5 +1,5 @@
 'use strict';
-const APP_V = 'v11 · 2026-12-18';
+const APP_V = 'v12 · 2026-12-18';
 // Inside a Claude artifact the page is sandboxed: no service worker, Web Share or <a download>; saving goes through claude.use('downloads')
 const IN_CLAUDE = !!(window.claude && window.claude.use), SITE = 'https://yjbdrr.github.io/golf-tracer/';
 const FEEDBACK_URL = ''; // public Notion form of the 'Tracer 用户反馈' database; the Feedback links stay hidden while empty
@@ -97,7 +97,7 @@ async function load(file, quiet) {
   W = Math.round(vw * sc); H = Math.round(vh * sc); cv.width = W; cv.height = H; dur = vid.duration;
   let pr = { fps: null, audio: null, why: '' }; try { pr = await MP4.probe(file); } catch (e) { pr.why = e.message; }
   FPS = pr.fps || 30; AUD = pr.audio;
-  S.pts = []; S.trim = null; S.fit = null; S.cam = null; S.camOn = true; S.p3 = { f1: null, f2: null, hy: null, apex: null }; hist = []; TC.key = ''; markK = null;
+  S.pts = []; S.trim = null; S.fit = null; S.cam = null; S.p3 = { f1: null, f2: null, hy: null, apex: null }; hist = []; TC.key = ''; markK = null;
   const restored = restore(); if (vids[cur]) vids[cur].dur = dur;
   if (quiet) { $('start').classList.add('hid'); return true; }
   if (AUD) { try { impactT = strike(await MP4.envelope(AUD)); } catch (e) { impactWhy = ` (${e.message || e.name})`; } }
@@ -110,7 +110,7 @@ async function load(file, quiet) {
 }
 
 // ---------- autosave (per video, in this browser only) ----------
-const KEEP = ['trim', 'pts', 'cam', 'camOn', 'color', 'w0', 'w1', 'fade', 'glow', 'mode', 'tail', 'silk', 'predOn', 'camH', 'lens', 'carryOn', 'carry', 'p3'];
+const KEEP = ['trim', 'pts', 'cam', 'color', 'w0', 'w1', 'fade', 'glow', 'mode', 'tail', 'silk', 'predOn', 'camH', 'lens', 'carryOn', 'carry', 'p3'];
 let saveT = null;
 function persistNow() { clearTimeout(saveT); if (!dur || !fname) return; try { const o = {}; KEEP.forEach(k => o[k] = S[k]); localStorage.setItem(vkey(fname, fsize), JSON.stringify(o)); } catch (e) {} }
 function persist() { clearTimeout(saveT); saveT = setTimeout(persistNow, 300); }
@@ -353,13 +353,11 @@ async function ensureCam() {
   return true;
 }
 function syncCam() {
-  swSet('camOn', S.camOn); const el = $('camInfo'); if (!el) return; $('camGo').classList.toggle('hid', !S.camOn);
-  if (!S.camOn) { el.textContent = ''; return; }
+  const el = $('camInfo'); if (!el) return;
   if (analyzing) { el.textContent = T('camBusy', '…'); return; }
   const ok = dur && S.pts.length && CAM.covers(S.cam, ...camRange());
   el.textContent = ok ? T('camDone') + (S.cam.lost ? T('camLost', S.cam.lost) : '') : T('camTodo'); $('camGo').disabled = !S.pts.length || !!ok;
 }
-$('camOn').onclick = () => { S.camOn = !S.camOn; TC.key = ''; S.fit = null; scheduleFit(); persist(); syncCam(); draw(); };
 $('camGo').onclick = () => { if (!exporting) ensureCam(); };
 
 // ---------- panel: style ----------
@@ -417,9 +415,9 @@ $('res').addEventListener('click', e => { const b = e.target.closest('button'); 
 const prog = (k, txt) => { $('prog').classList.remove('hid'); $('prog').firstElementChild.style.width = (k * 100).toFixed(1) + '%'; $('xmsg').textContent = txt; };
 function seekExact(t) { return new Promise(r => { let done = false; const fin = () => { if (!done) { done = true; r(); } };
   vid.addEventListener('seeked', function h() { vid.removeEventListener('seeked', h); if (RVFC) { vid.requestVideoFrameCallback(() => fin()); setTimeout(fin, 300); } else fin(); }); setTimeout(fin, 2500); vid.currentTime = t; }); }
-async function pickCodec(w, h, fr) { const br = Math.round(Math.min(40e6, w * h * fr * .08));
+async function pickCodec(w, h, fr) { const br = Math.round(Math.min(50e6, w * h * fr * .25)); // ~15 Mbps at 1080p30: thin bright lines block up below that
   for (const c of ['avc1.640034', 'avc1.640033', 'avc1.64002A', 'avc1.640028', 'avc1.4D0034', 'avc1.42003E']) {
-    try { const cfg = { codec: c, width: w, height: h, bitrate: br, framerate: fr, avc: { format: 'avc' } }; if ((await VideoEncoder.isConfigSupported(cfg)).supported) return cfg; } catch (e) {} } return null; }
+    try { const cfg = { codec: c, width: w, height: h, bitrate: br, framerate: fr, latencyMode: 'quality', avc: { format: 'avc' } }; if ((await VideoEncoder.isConfigSupported(cfg)).supported) return cfg; } catch (e) {} } return null; }
 async function exportRun(kind) {
   if (!dur || exporting) return; if (!S.pts.length) { $('xmsg').textContent = T('needPts'); return; }
   if (!('VideoEncoder' in window)) { $('xmsg').textContent = T('noEnc'); return; }

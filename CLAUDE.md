@@ -68,10 +68,13 @@ Users: Junbo plus friends he shares the link with (mostly iPhone, mostly in Chin
 - "After a dot" auto-advance 0/+1/+2/+3 frames. Undo is a labelled button.
 - Frame strip speeds up with drag speed (up to 40×); overview bar jumps anywhere.
 - Prediction is physics-only: horizon (toggle / redo / clear), lens, camera height, optional apex and carry.
-- **Camera shake (v11):** switch "线贴住画面" (on by default) in the Dots panel. Dots stay stored in their own frame;
+- **Camera shake (v11, always on since v12 — Junbo: no switch):** status row "镜头晃动对齐" + "先预览" button in the Dots panel. Dots stay stored in their own frame;
   `withScene()` maps them into scene coords (first analysed frame) before smoothing/fitting, and `drawLine(t, tc)` draws
-  through the pose of the frame on screen. Analysis runs automatically before export (or via "现在分析") over clip ∪ dots,
+  through the pose of the frame on screen. Analysis runs automatically before export (or via "先预览") over clip ∪ dots,
   saved per video. Tested: drift 40–86 px → ~2 px on Junbo's handheld clip.
+- **Line rendering (v12):** one continuous filled ribbon resampled every ~2 px (opaque runs = one polygon, only faded
+  parts as small quads). The old per-12px stroked pieces drew a visible ladder/diamond pattern inside the line.
+  Export bitrate 0.25 bit/px/frame (was 0.08; ~2 Mbps at 720p blocked up thin lines).
 - Style presets Classic / Comet (tail length slider) / Neon / Gold.
 - Several videos at once; list sheet (`1/N ▾`) with thumbnails, ✓ include in montage, ↑ reorder.
   Each video's dots, style and clip autosave in localStorage under `tracer:v2:<name>:<size>`.
@@ -97,4 +100,4 @@ Users: Junbo plus friends he shares the link with (mostly iPhone, mostly in Chin
 v1 PWA from the desktop editor · v2 iOS long-press fix, pinch zoom, multi-video, clearer panels · v3 seek watchdog,
 fast scrub, overview bar, AAC passthrough audio · v5 no-store cache, collapsible panel, version label · v6 fixed
 layout height · v7 trim in Export · v8 trim handles on the bar as step one · v9 Claude-artifact save path ·
-v10 montage export, include/reorder in the list · v11 line sticks to the scene when the camera shakes/pans (motion.js).
+v10 montage export, include/reorder in the list · v11 line sticks to the scene when the camera shakes/pans (motion.js) · v12 alignment always on, ribbon line (no diamond pattern), 3× export bitrate.
