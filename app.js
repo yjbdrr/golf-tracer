@@ -1,5 +1,5 @@
 'use strict';
-const APP_V = 'v10 · 2026-12-17';
+const APP_V = 'v11 · 2026-12-18';
 // Inside a Claude artifact the page is sandboxed: no service worker, Web Share or <a download>; saving goes through claude.use('downloads')
 const IN_CLAUDE = !!(window.claude && window.claude.use), SITE = 'https://yjbdrr.github.io/golf-tracer/';
 const FEEDBACK_URL = ''; // public Notion form of the 'Tracer 用户反馈' database; the Feedback links stay hidden while empty
@@ -7,10 +7,11 @@ let DL = null; if (IN_CLAUDE) window.claude.use('downloads').then(d => { DL = d;
 // Tracer · mobile-first ball-flight tracer. Engine (smoothing, timing, physics, drawLine) lives in engine.js.
 const $ = id => document.getElementById(id);
 const vid = document.createElement('video'); vid.playsInline = true; vid.muted = true; vid.preload = 'auto'; vid.setAttribute('playsinline', '');
+let analyzing = false, lastMT = null;
 let W = 1080, H = 1920, dur = 0, FPS = 30, fname = '', fsize = 0, AB = null, AUD = null, playing = false, touching = false, exporting = false, hist = [], impactT = null, impactWhy = '';
 const S = { pts: [], color: '#ffffff', w0: 9, w1: 3, fade: .15, glow: 10, smooth: .5, mode: 'full', tail: .8, silkOn: true, silk: .7, decel: 1.8,
   predOn: false, predLen: .4, predT: 1.2, predDrop: .3, predFade: .35, predFront: .9, lockT: true, predMode: '3d', carry: 220, ua: .58, camH: 1.5, camD: 2.5,
-  lens: .7, carryOn: false, fit: null, trim: null, p3: { f1: null, f2: null, hy: null, apex: null } };
+  lens: .7, carryOn: false, fit: null, trim: null, camOn: true, cam: null, p3: { f1: null, f2: null, hy: null, apex: null } };
 const stage = $('stage'), cv = $('cv'); let ctx = cv.getContext('2d');
 const ov = $('ov'), ox = ov.getContext('2d');
 let adv = 1, showPts = true, markK = null, hover = null;
@@ -96,7 +97,7 @@ async function load(file, quiet) {
   W = Math.round(vw * sc); H = Math.round(vh * sc); cv.width = W; cv.height = H; dur = vid.duration;
   let pr = { fps: null, audio: null, why: '' }; try { pr = await MP4.probe(file); } catch (e) { pr.why = e.message; }
   FPS = pr.fps || 30; AUD = pr.audio;
-  S.pts = []; S.trim = null; S.fit = null; S.p3 = { f1: null, f2: null, hy: null, apex: null }; hist = []; TC.key = ''; markK = null;
+  S.pts = []; S.trim = null; S.fit = null; S.cam = null; S.camOn = true; S.p3 = { f1: null, f2: null, hy: null, apex: null }; hist = []; TC.key = ''; markK = null;
   const restored = restore(); if (vids[cur]) vids[cur].dur = dur;
   if (quiet) { $('start').classList.add('hid'); return true; }
   if (AUD) { try { impactT = strike(await MP4.envelope(AUD)); } catch (e) { impactWhy = ` (${e.message || e.name})`; } }
@@ -109,7 +110,7 @@ async function load(file, quiet) {
 }
 
 // ---------- autosave (per video, in this browser only) ----------
-const KEEP = ['trim', 'pts', 'color', 'w0', 'w1', 'fade', 'glow', 'mode', 'tail', 'silk', 'predOn', 'camH', 'lens', 'carryOn', 'carry', 'p3'];
+const KEEP = ['trim', 'pts', 'cam', 'camOn', 'color', 'w0', 'w1', 'fade', 'glow', 'mode', 'tail', 'silk', 'predOn', 'camH', 'lens', 'carryOn', 'carry', 'p3'];
 let saveT = null;
 function persistNow() { clearTimeout(saveT); if (!dur || !fname) return; try { const o = {}; KEEP.forEach(k => o[k] = S[k]); localStorage.setItem(vkey(fname, fsize), JSON.stringify(o)); } catch (e) {} }
 function persist() { clearTimeout(saveT); saveT = setTimeout(persistNow, 300); }
@@ -156,18 +157,18 @@ function seekDone() { if (seekWant != null) { doSeek(); return; } const rs = see
 vid.addEventListener('seeked', () => { clearTimeout(seekWD); seekBusy = false; seekDone(); });
 
 // ---------- drawing: video + line on cv (what gets exported); dots, marks, loupe on ov (screen space) ----------
-function draw() { if (!vid.videoWidth || exporting) return; ctx.drawImage(vid, 0, 0, W, H); drawLine(curT()); drawOverlay(); }
+function draw() { if (!vid.videoWidth || exporting) return; const t = playing && lastMT != null ? lastMT : curT(); ctx.drawImage(vid, 0, 0, W, H); drawLine(t); drawOverlay(); }
 function drawOverlay() {
   ox.clearRect(0, 0, SW, SH); if (!dur) return;
   if (showPts && !playing) {
-    const sm = cached().sm, cf = frame(curT()), pr = sm.filter(q => q.pred);
-    if (pr.length > 1) { ox.save(); ox.setLineDash([5, 5]); ox.lineWidth = 2; ox.strokeStyle = '#38d6ff'; ox.globalAlpha = .9; ox.beginPath(); pr.forEach((q, i) => { const p = toS(q.x, q.y); i ? ox.lineTo(p[0], p[1]) : ox.moveTo(p[0], p[1]); }); ox.stroke(); ox.restore(); }
+    const sm = cached().sm, ct = curT(), cf = frame(ct), pr = sm.filter(q => q.pred), cm = camM(ct), onScr = (x, y) => cm ? CAM.apply(cm, x, y) : [x, y];
+    if (pr.length > 1) { ox.save(); ox.setLineDash([5, 5]); ox.lineWidth = 2; ox.strokeStyle = '#38d6ff'; ox.globalAlpha = .9; ox.beginPath(); pr.forEach((q, i) => { const p = toS(...onScr(q.x, q.y)); i ? ox.lineTo(p[0], p[1]) : ox.moveTo(p[0], p[1]); }); ox.stroke(); ox.restore(); }
     if (S.predOn) { const p = S.p3; ox.save();
       if (p.hy != null) { const y = toS(0, p.hy * H)[1], x0 = toS(0, 0)[0], x1 = toS(W, 0)[0]; ox.setLineDash([10, 7]); ox.lineWidth = 2; ox.strokeStyle = '#ffd23f'; ox.beginPath(); ox.moveTo(x0, y); ox.lineTo(x1, y); ox.stroke(); ox.setLineDash([]); }
       if (p.apex) { const a = toS(p.apex[0] * W, p.apex[1] * H); ox.fillStyle = '#38d6ff'; ox.beginPath(); ox.moveTo(a[0], a[1] - 9); ox.lineTo(a[0] + 7, a[1]); ox.lineTo(a[0], a[1] + 9); ox.lineTo(a[0] - 7, a[1]); ox.closePath(); ox.fill(); }
-      if (S.fit && PH_LAND && !p3why) { const L = toS(PH_LAND[0], PH_LAND[1]); ox.strokeStyle = '#38d6ff'; ox.lineWidth = 2.5; ox.beginPath(); ox.moveTo(L[0] - 6, L[1] - 6); ox.lineTo(L[0] + 6, L[1] + 6); ox.moveTo(L[0] + 6, L[1] - 6); ox.lineTo(L[0] - 6, L[1] + 6); ox.stroke(); }
+      if (S.fit && PH_LAND && !p3why) { const L = toS(...onScr(PH_LAND[0], PH_LAND[1])); ox.strokeStyle = '#38d6ff'; ox.lineWidth = 2.5; ox.beginPath(); ox.moveTo(L[0] - 6, L[1] - 6); ox.lineTo(L[0] + 6, L[1] + 6); ox.moveTo(L[0] + 6, L[1] - 6); ox.lineTo(L[0] - 6, L[1] + 6); ox.stroke(); }
       ox.restore(); }
-    S.pts.forEach(p => { const on = frame(p.t) === cf, s = toS(p.x * W, p.y * H); if (touching && on) return;
+    S.pts.forEach(p => { const on = frame(p.t) === cf, s = toS(...(on ? [p.x * W, p.y * H] : camMap(p.x * W, p.y * H, p.t, ct))); if (touching && on) return;
       ox.beginPath(); ox.arc(s[0], s[1], on ? 7 : 4.5, 0, 7); ox.fillStyle = on ? '#ff4f00' : 'rgba(255,255,255,.95)'; ox.fill(); ox.lineWidth = 2; ox.strokeStyle = on ? '#fff' : '#ff4f00'; ox.stroke(); });
   }
   if (touching && hover) drawLoupe();
@@ -190,7 +191,7 @@ const snap = () => { hist.push(JSON.stringify({ pts: S.pts, p3: S.p3 })); if (hi
 const sp = e => { const r = stage.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
 const ptrs = new Map(); let G = null, PZ = null, gestured = false;
 stage.addEventListener('pointerdown', e => {
-  if (!dur || exporting) return; e.preventDefault(); try { stage.setPointerCapture(e.pointerId); } catch (x) {}
+  if (!dur || exporting || analyzing) return; e.preventDefault(); try { stage.setPointerCapture(e.pointerId); } catch (x) {}
   ptrs.set(e.pointerId, sp(e));
   if (ptrs.size === 2) { abortTouch(); const [a, b] = [...ptrs.values()]; PZ = { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], z: Z.z, tx: Z.tx, ty: Z.ty }; gestured = true; return; }
   if (ptrs.size > 2 || gestured) return;
@@ -229,9 +230,9 @@ stage.addEventListener('wheel', e => { if (!dur) return; e.preventDefault(); zoo
 function setMark(p) { S.p3 = { ...S.p3 }; if (markK === 'hz') S.p3.hy = p[1] / H; else if (markK === 'apex') S.p3.apex = [p[0] / W, p[1] / H]; TC.key = ''; scheduleFit(); }
 
 // ---------- transport: play, step, jog strip ----------
-function pause() { if (playing) { vid.pause(); playing = false; $('play').textContent = '▶'; } }
+function pause() { lastMT = null; if (playing) { vid.pause(); playing = false; $('play').textContent = '▶'; } }
 const RVFC = 'requestVideoFrameCallback' in HTMLVideoElement.prototype;
-function loop() { if (playing && S.trim && curT() >= S.trim[1]) { pause(); } draw(); syncTime(); if (playing) RVFC ? vid.requestVideoFrameCallback(loop) : requestAnimationFrame(loop); }
+function loop(now, md) { lastMT = md && md.mediaTime != null ? md.mediaTime : null; if (playing && S.trim && curT() >= S.trim[1]) { pause(); } draw(); syncTime(); if (playing) RVFC ? vid.requestVideoFrameCallback(loop) : requestAnimationFrame(loop); }
 $('play').onclick = () => {
   if (!dur || exporting) return; if (playing) { pause(); draw(); return; }
   const [ta, tb] = clipAB(); if (curT() < ta - .01 || curT() >= tb - .05) vid.currentTime = ta; vid.muted = false;
@@ -309,7 +310,7 @@ ovc.addEventListener('pointermove', e => { if (OV) ovMove(e, true); });
 function clipAB() { return S.trim && dur ? [Math.max(0, S.trim[0]), Math.min(dur, S.trim[1])] : [0, dur]; }
 const mmss = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
 function syncTrim() { const [a, b] = clipAB(), txt = !dur ? '' : S.trim ? T('trimLen', mmss(a), mmss(b), (b - a).toFixed(1)) : T('trimFull', dur.toFixed(1));
-  $('trimLbl').textContent = txt; $('expRange').textContent = dur ? T('expRange', txt) : ''; $('trimAll').disabled = !S.trim; drawOvw(); if (vids.length > 1) syncMontage(); }
+  $('trimLbl').textContent = txt; $('expRange').textContent = dur ? T('expRange', txt) : ''; $('trimAll').disabled = !S.trim; drawOvw(); syncCam(); if (vids.length > 1) syncMontage(); }
 function setTrim(a, b) { if (!dur) return; a = Math.max(0, Math.min(dur - .5, a)); b = Math.max(a + .5, Math.min(dur, b)); S.trim = a <= .02 && b >= dur - .02 ? null : [a, b]; persist(); syncTrim(); }
 $('trimAll').onclick = () => { S.trim = null; persist(); syncTrim(); };
 $('autoTrim').onclick = () => {
@@ -340,6 +341,26 @@ $('clear').onclick = () => { if (!S.pts.length) return; snap(); S.pts = []; S.fi
 $('undo').onclick = () => { if (!hist.length) return; const h = JSON.parse(hist.pop()); S.pts = h.pts; S.p3 = h.p3; TC.key = ''; scheduleFit(); persist(); syncAll(); draw(); $('undo').disabled = !hist.length; };
 const swSet = (id, on) => $(id).setAttribute('aria-checked', String(!!on));
 $('showPts').onclick = () => { showPts = !showPts; swSet('showPts', showPts); drawOverlay(); };
+
+// ---------- camera shake: analyse once per clip so the line sticks to the scene ----------
+function camRange() { const [a, b] = clipAB(); if (!S.pts.length) return [a, b]; return [Math.min(a, S.pts[0].t), Math.min(dur, Math.max(b, S.pts[S.pts.length - 1].t + .05))]; }
+async function ensureCam() {
+  if (!S.camOn || !S.pts.length) return true; const [a, b] = camRange(); if (CAM.covers(S.cam, a, b)) return true;
+  if (analyzing) return false; analyzing = true; pause(); const back = curT(); syncCam();
+  try { S.cam = await CAM.analyze(vid, a, b, FPS, seekExact, k => { busy(T('camBusy', Math.round(k * 100))); }); TC.key = ''; S.fit = null; scheduleFit(); persist(); }
+  catch (e) { toast(T('camFail', e && e.message || e)); }
+  finally { analyzing = false; busy(); await seekTime(back); syncCam(); draw(); }
+  return true;
+}
+function syncCam() {
+  swSet('camOn', S.camOn); const el = $('camInfo'); if (!el) return; $('camGo').classList.toggle('hid', !S.camOn);
+  if (!S.camOn) { el.textContent = ''; return; }
+  if (analyzing) { el.textContent = T('camBusy', '…'); return; }
+  const ok = dur && S.pts.length && CAM.covers(S.cam, ...camRange());
+  el.textContent = ok ? T('camDone') + (S.cam.lost ? T('camLost', S.cam.lost) : '') : T('camTodo'); $('camGo').disabled = !S.pts.length || !!ok;
+}
+$('camOn').onclick = () => { S.camOn = !S.camOn; TC.key = ''; S.fit = null; scheduleFit(); persist(); syncCam(); draw(); };
+$('camGo').onclick = () => { if (!exporting) ensureCam(); };
 
 // ---------- panel: style ----------
 const COLORS = ['#ffffff', '#ff4f00', '#ffd23f', '#ff3b6b', '#39d98a', '#38d6ff', '#1c1e24'];
@@ -402,7 +423,7 @@ async function pickCodec(w, h, fr) { const br = Math.round(Math.min(40e6, w * h 
 async function exportRun(kind) {
   if (!dur || exporting) return; if (!S.pts.length) { $('xmsg').textContent = T('needPts'); return; }
   if (!('VideoEncoder' in window)) { $('xmsg').textContent = T('noEnc'); return; }
-  pause(); exporting = true; cancel = false; $('doneBtns').classList.remove('hid'); $('cancelExp').classList.remove('hid');
+  pause(); if (!(await ensureCam(true))) return; exporting = true; cancel = false; $('doneBtns').classList.remove('hid'); $('cancelExp').classList.remove('hid');
   ['share', 'dl'].forEach(i => $(i).classList.add('hid')); ['expMp4', 'expBlack'].forEach(i => $(i).disabled = true);
   const vw = vid.videoWidth, vh = vid.videoHeight, sc = resPick ? Math.min(1, resPick / Math.min(vw, vh)) : Math.min(1, 2160 / Math.min(vw, vh));
   const nw = Math.round(vw * sc) & ~1, nh = Math.round(vh * sc) & ~1, fr = Math.min(FPS, 60), [t0, t1] = clipAB(), N = Math.floor((t1 - t0) * fr + 1e-6), base = fname.replace(/\.[^.]+$/, '') || 'swing';
@@ -419,7 +440,7 @@ async function exportRun(kind) {
     for (let i = 0; i < N && !cancel; i++) {
       if (err) throw err;
       if (kind === 'mp4') { await seekExact(Math.min(dur - 1e-3, t0 + (i + .25) / fr)); oxx.drawImage(vid, 0, 0, nw, nh); } else { oxx.fillStyle = '#000'; oxx.fillRect(0, 0, nw, nh); }
-      drawLine(t0 + i / fr);
+      drawLine(t0 + i / fr, Math.min(dur - 1e-3, t0 + (i + .25) / fr));
       const f = new VideoFrame(oc, { timestamp: Math.round(i * 1e6 / fr), duration: Math.round(1e6 / fr) }); enc.encode(f, { keyFrame: i % Math.round(fr) === 0 }); f.close();
       while (enc.encodeQueueSize > 4) await new Promise(r => setTimeout(r, 4));
       if (i % 3 === 0) prog(i / N, T('rendering', i + 1, N));
@@ -468,6 +489,7 @@ async function exportMontage() {
     for (let k = 0; k < list.length && !cancel; k++) {
       ctx = cvCtx; cur = list[k].i; prog(0, T('mtLoading', k + 1, list.length));
       if (!(await load(list[k].v.f, true))) continue;
+      if (S.camOn && S.pts.length && !CAM.covers(S.cam, ...camRange())) { exporting = false; const ok = await ensureCam(true); exporting = true; if (!ok) continue; persistNow(); }
       if (!mux) {
         const vw = vid.videoWidth, vh = vid.videoHeight, sc = resPick ? Math.min(1, resPick / Math.min(vw, vh)) : Math.min(1, 2160 / Math.min(vw, vh));
         OW = Math.round(vw * sc) & ~1; OH = Math.round(vh * sc) & ~1; fr = Math.min(FPS, 60);
@@ -482,7 +504,7 @@ async function exportMontage() {
       const [t0, t1] = clipAB(), N = Math.floor((t1 - t0) * fr + 1e-6);
       for (let i = 0; i < N && !cancel; i++) {
         if (err) throw err;
-        await seekExact(Math.min(dur - 1e-3, t0 + (i + .25) / fr)); ctx.drawImage(vid, 0, 0, cw, chh); drawLine(t0 + i / fr);
+        await seekExact(Math.min(dur - 1e-3, t0 + (i + .25) / fr)); ctx.drawImage(vid, 0, 0, cw, chh); drawLine(t0 + i / fr, Math.min(dur - 1e-3, t0 + (i + .25) / fr));
         ox2.fillStyle = '#000'; ox2.fillRect(0, 0, OW, OH); ox2.drawImage(cc, (OW - cw) >> 1, (OH - chh) >> 1);
         const f = new VideoFrame(oc, { timestamp: Math.round((off + i) * 1e6 / fr), duration: Math.round(1e6 / fr) }); enc.encode(f, { keyFrame: i % Math.round(fr) === 0 }); f.close();
         while (enc.encodeQueueSize > 4) await new Promise(r => setTimeout(r, 4));
@@ -522,7 +544,7 @@ function syncAll() {
   $('ptsHint').textContent = S.pts.length ? T('hintNext', S.pts.length) : (impactT != null ? T('hintImpact') : T('hintStart'));
   $('toImpact').classList.toggle('hid', impactT == null); $('clear').disabled = !S.pts.length;
   $('impNote').textContent = dur && impactT == null ? T('impNone', impactWhy) : '';
-  $('undo').disabled = !hist.length; syncLook(); syncPred(); syncTime(); syncTrim();
+  $('undo').disabled = !hist.length; syncLook(); syncPred(); syncTime(); syncTrim(); syncCam();
 }
 $('lang').onclick = () => { LANG = LANG === 'zh' ? 'en' : 'zh'; try { localStorage.setItem('tracer:lang', LANG); } catch (e) {} applyI18n(); document.querySelectorAll('.ver').forEach(e => e.textContent = 'Tracer ' + APP_V); buildPresets(); syncAll(); renderVids(); drawHero(); };
 document.addEventListener('keydown', e => { if (!dur || e.target.tagName === 'INPUT') return;

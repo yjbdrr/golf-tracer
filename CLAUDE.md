@@ -19,6 +19,7 @@ Users: Junbo plus friends he shares the link with (mostly iPhone, mostly in Chin
 | `index.html` | All markup + CSS. Dark mobile UI: header, stage, clip row + overview bar, transport (play, ‹ jog ›), tabs, collapsible panels, start screen, video sheet. |
 | `app.js` | UI logic: video list, loading, autosave, view zoom, seeking, drawing, touch, transport, panels, clip/trim, export, montage. |
 | `engine.js` | Line engine extracted from the original desktop editor: Catmull-Rom + silk B-spline smoothing, PCHIP node-locked timing, physics fit for prediction (`pSim`, `runFit`, `track3D`), `cached()`, `drawLine(t)`. Uses globals `S, W, H, ctx, vid, T, onFit, touching, exporting, draw`. |
+| `motion.js` | Camera motion (`CAM`): pyramidal Lucas-Kanade on a 240-px grayscale copy, forward-backward check, RANSAC similarity, matched against a keyframe. `analyze()` plays the clip once (rVFC) or seeks frame by frame; result `S.cam` = per-frame pose scene→frame in video-width units. |
 | `mp4.js` | Minimal MP4/MOV reader: reads only `moov` + the AAC audio samples from the File. Gives fps, AAC frames (for passthrough), and `envelope()` for strike detection (WebCodecs AudioDecoder, ADTS+decodeAudioData fallback). |
 | `i18n.js` | `I18N.zh` / `I18N.en`, `T(key, ...args)`, `applyI18n()` for `[data-i]`. Language auto from phone, toggle in header. |
 | `sw.js` | Service worker: network-first with `cache: 'no-store'`, offline fallback. |
@@ -67,6 +68,10 @@ Users: Junbo plus friends he shares the link with (mostly iPhone, mostly in Chin
 - "After a dot" auto-advance 0/+1/+2/+3 frames. Undo is a labelled button.
 - Frame strip speeds up with drag speed (up to 40×); overview bar jumps anywhere.
 - Prediction is physics-only: horizon (toggle / redo / clear), lens, camera height, optional apex and carry.
+- **Camera shake (v11):** switch "线贴住画面" (on by default) in the Dots panel. Dots stay stored in their own frame;
+  `withScene()` maps them into scene coords (first analysed frame) before smoothing/fitting, and `drawLine(t, tc)` draws
+  through the pose of the frame on screen. Analysis runs automatically before export (or via "现在分析") over clip ∪ dots,
+  saved per video. Tested: drift 40–86 px → ~2 px on Junbo's handheld clip.
 - Style presets Classic / Comet (tail length slider) / Neon / Gold.
 - Several videos at once; list sheet (`1/N ▾`) with thumbnails, ✓ include in montage, ↑ reorder.
   Each video's dots, style and clip autosave in localStorage under `tracer:v2:<name>:<size>`.
@@ -92,4 +97,4 @@ Users: Junbo plus friends he shares the link with (mostly iPhone, mostly in Chin
 v1 PWA from the desktop editor · v2 iOS long-press fix, pinch zoom, multi-video, clearer panels · v3 seek watchdog,
 fast scrub, overview bar, AAC passthrough audio · v5 no-store cache, collapsible panel, version label · v6 fixed
 layout height · v7 trim in Export · v8 trim handles on the bar as step one · v9 Claude-artifact save path ·
-v10 montage export, include/reorder in the list.
+v10 montage export, include/reorder in the list · v11 line sticks to the scene when the camera shakes/pans (motion.js).

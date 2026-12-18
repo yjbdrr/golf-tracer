@@ -128,10 +128,17 @@ function nelderMead(fn,x0,step,iters=600,tol=1e-7){const n=x0.length;let pts=[x0
   else if(fr<vals[n-1]){pts[n]=xr;vals[n]=fr}
   else{const xc=c.map((v,k)=>v+.5*(pts[n][k]-v)),fc=fn(xc);if(fc<vals[n]){pts[n]=xc;vals[n]=fc}else{for(let i=1;i<=n;i++){pts[i]=pts[0].map((v,k)=>v+.5*(pts[i][k]-v));vals[i]=fn(pts[i])}}}}
  let bi=0;for(let i=1;i<=n;i++)if(vals[i]<vals[bi])bi=i;return[pts[bi],vals[bi]]}
-function fitKey(){return JSON.stringify([S.pts,S.lens,S.camH,S.carryOn,S.carry,S.p3.hy,S.p3.apex])}
+function fitKey(){return JSON.stringify([S.pts,S.camOn&&S.cam&&S.cam.id,S.lens,S.camH,S.carryOn,S.carry,S.p3.hy,S.p3.apex])}
 function hashStr(t){let h=2166136261;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619)}return(h>>>0).toString(36)}
 let p3why='',fitBusy=false,fitTimer=null,PH_LAND=null;
-function runFit(){
+// camera motion (motion.js): dots are tapped in their own frame; the track is built in scene coords (= first analysed frame)
+// and drawn through the pose of the frame on screen, so the line sticks to the scene when the camera shakes or pans.
+const camM=t=>S.camOn&&S.cam?CAM.at(S.cam,t,W):null;
+function scenePts(){if(!(S.camOn&&S.cam))return S.pts;return S.pts.map(p=>{const m=camM(p.t),q=CAM.apply(CAM.inv(m),p.x*W,p.y*H);return{...p,x:q[0]/W,y:q[1]/H}})}
+function camMap(x,y,tFrom,tTo){const a=camM(tFrom),b=camM(tTo);if(!a||!b)return[x,y];const q=CAM.apply(CAM.inv(a),x,y);return CAM.apply(b,q[0],q[1])}
+function withScene(fn){const real=S.pts;S.pts=scenePts();try{return fn()}finally{S.pts=real}}
+function runFit(){return withScene(runFit0)}
+function runFit0(){
  const K=S.pts;if(K.length<3){p3why=T('need3');return null}
  const hy=S.p3.hy,c=makeCam(W,H,S.lens,S.camH,hy==null?null:hy*H);
  const t0=K[0].t,p0=groundPt(c,K[0].x*W,K[0].y*H);if(!p0){p3why=hy==null?T('ballLow'):T('ballBelowHz');return null}
@@ -165,24 +172,24 @@ function track3D(G){
 
 // ---------- line drawing ----------
 let TC={key:'',sm:null,s:null};
-function cached(){const key=JSON.stringify([S.pts,S.silkOn,S.silk,S.decel,S.smooth,S.predOn,S.predLen,S.predT,S.predDrop,S.predFront,S.lockT,S.predMode,S.carry,S.ua,S.camH,S.camD,S.p3,S.fit,W,H]);
- if(TC.key!==key){const sm=track(),s=[0];for(let i=1;i<sm.length;i++)s.push(s[i-1]+Math.hypot(sm[i].x-sm[i-1].x,sm[i].y-sm[i-1].y));TC={key,sm,s};setTimeout(onFit)}return TC}
+function cached(){const key=JSON.stringify([S.pts,S.silkOn,S.silk,S.decel,S.smooth,S.predOn,S.predLen,S.predT,S.predDrop,S.predFront,S.lockT,S.predMode,S.carry,S.ua,S.camH,S.camD,S.p3,S.fit,W,H,S.camOn&&S.cam&&S.cam.id]);
+ if(TC.key!==key){const sm=withScene(track),s=[0];for(let i=1;i<sm.length;i++)s.push(s[i-1]+Math.hypot(sm[i].x-sm[i-1].x,sm[i].y-sm[i-1].y));TC={key,sm,s};setTimeout(onFit)}return TC}
 const lc=document.createElement('canvas'),lx=lc.getContext('2d'),gc=document.createElement('canvas'),gx=gc.getContext('2d');
-function drawLine(t){
+function drawLine(t,tc=t){
  const {sm,s}=cached();if(sm.length<2)return;
  const Lt=s[s.length-1]||1,sc=W/1080;
  let n=0;while(n<sm.length&&sm[n].t<=t)n++;if(n<1)return;
  const P=sm.slice(0,n).map(p=>[p.x,p.y]);
  if(n<sm.length){const a=sm[n-1],b=sm[n],u=(t-a.t)/((b.t-a.t)||1);P.push([a.x+(b.x-a.x)*u,a.y+(b.y-a.y)*u])}
  if(lc.width!==W||lc.height!==H){lc.width=W;lc.height=H;gc.width=Math.ceil(W/4);gc.height=Math.ceil(H/4)}
- lx.clearRect(0,0,W,H);lx.lineCap='butt';lx.lineJoin='round';lx.strokeStyle=S.color;
+ lx.setTransform(1,0,0,1,0,0);lx.clearRect(0,0,W,H);const cm=camM(tc);if(cm)lx.setTransform(cm[0],cm[1],-cm[1],cm[0],cm[2],cm[3]);lx.lineCap='butt';lx.lineJoin='round';lx.strokeStyle=S.color;
  const t0=t-S.tail,PC=12*sc;
  // every segment is cut into ~12px pieces; alpha/width evaluated per piece (same rule as the renderer)
  for(let i=0;i<P.length-1;i++){const dx=P[i+1][0]-P[i][0],dy=P[i+1][1]-P[i][1],len=Math.hypot(dx,dy),m=Math.max(1,Math.ceil(len/PC)),ta=sm[i].t,tb=sm[Math.min(i+1,sm.length-1)].t;
   for(let k=0;k<m;k++){const u0=k/m,u1=(k+1)/m,f=(s[i]+len*(u0+u1)/2)/Lt;
    let a=S.fade>0?Math.min(1,f/S.fade):1;if(S.predOn&&S.predFade>0)a*=Math.max(0,Math.min(1,(1-f)/S.predFade));if(S.mode=='tail'){const r=(ta+(tb-ta)*(u0+u1)/2-t0)/S.tail;if(r<0)continue;a*=Math.min(1,r*1.4)}
    if(a<=0)continue;lx.globalAlpha=a;lx.lineWidth=(S.w0+(S.w1-S.w0)*f)*sc;lx.beginPath();lx.moveTo(P[i][0]+dx*u0,P[i][1]+dy*u0);lx.lineTo(P[i][0]+dx*u1,P[i][1]+dy*u1);lx.stroke()}}
- lx.globalAlpha=1;
+ lx.globalAlpha=1;lx.setTransform(1,0,0,1,0,0);
  if(S.glow>0){gx.clearRect(0,0,gc.width,gc.height);gx.filter=`blur(${S.glow*sc/8}px)`;gx.drawImage(lc,0,0,gc.width,gc.height);gx.filter='none';ctx.drawImage(gc,0,0,W,H)}
  ctx.drawImage(lc,0,0);
 }

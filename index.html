@@ -164,6 +164,8 @@ input[type=range]{flex:1;accent-color:var(--acc);height:32px}
    </div>
    <p class="note" id="impNote"></p>
    <div class="toggle"><span data-i="showPts"></span><button class="sw2" id="showPts" role="switch" aria-checked="true"></button></div>
+   <div class="toggle"><span><span data-i="camOn"></span><br><small class="note" data-i="camSub"></small></span><button class="sw2" id="camOn" role="switch" aria-checked="true"></button></div>
+   <div class="row"><span class="note" id="camInfo" style="flex:1"></span><button class="btn" id="camGo" data-i="camGo"></button></div>
   </section>
   <section class="p" id="p_look">
    <div class="presets" id="presets"></div>
@@ -222,10 +224,11 @@ input[type=range]{flex:1;accent-color:var(--acc);height:32px}
 <input type="file" id="file" accept="video/*" multiple class="vh">
 <div id="sheet" class="hid"><div><h3 data-i="vids"></h3><div id="vlist"></div><button class="btn" id="addV" style="width:100%;margin-top:8px">＋ <span data-i="addVids"></span></button></div></div>
 
-<script src="vendor/mp4-muxer.js?v=10" defer></script>
-<script src="i18n.js?v=10"></script>
-<script src="engine.js?v=10"></script>
-<script src="mp4.js?v=10"></script>
-<script src="app.js?v=10"></script>
+<script src="vendor/mp4-muxer.js?v=11" defer></script>
+<script src="i18n.js?v=11"></script>
+<script src="motion.js?v=11"></script>
+<script src="engine.js?v=11"></script>
+<script src="mp4.js?v=11"></script>
+<script src="app.js?v=11"></script>
 </body>
 </html>
