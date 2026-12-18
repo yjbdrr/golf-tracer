@@ -93,15 +93,24 @@ Users: Junbo plus friends he shares the link with (mostly iPhone, mostly in Chin
 
 ## Feedback → iteration
 
-- **All feedback goes through Junbo.** Friends tell him directly (WeChat etc.); he puts it into the Notion database
-  **Tracer 用户反馈** on the private page **Golf Tracer · 反馈中心**
-  (https://app.notion.com/p/43af04afd72e8133b308ce2a81164885). Data source `collection://43af04af-d72e-81cb-93b4-000ba7696f33`.
-  There is no public form and no in-app feedback link: `FEEDBACK_URL` in `app.js` stays empty on purpose.
+- **Feedback (changed 12-18 evening):** Junbo now promotes Tracer on 小红书 and 抖音, so strangers need a way in.
+  In-app: one link at the bottom of the Export panel (`.fb`, `FEEDBACK_URL` in `app.js`) → a **Feishu / Tencent Wenjuan form**
+  (Notion often doesn't open in mainland China). Tapping it copies version + user agent for pasting. Hidden while the URL is empty.
+  Junbo reviews form answers daily and moves what matters into the Notion database **Tracer 用户反馈** on the private page
+  **Golf Tracer · 反馈中心** (https://app.notion.com/p/43af04afd72e8133b308ce2a81164885),
+  data source `collection://43af04af-d72e-81cb-93b4-000ba7696f33`. Friends may still tell him directly.
 - Statuses: 新 → 已整理 → 计划中 → 已上线 / 不做. Fields filled by the daily triage agent: 分类, 模块, 优先级, 同类反馈, 整理备注.
 - A scheduled task ("Tracer feedback digest") triages new rows every morning before 09:00 Shanghai time and writes a
   dated summary under "每日整理" on that page. It only suggests; it never sets 计划中.
 - **Junbo decides what ships** by moving rows to 计划中 after reading the daily summary. When iterating: build only
   what is 计划中 (P0 → P1) or what Junbo asks for in chat, ship, then set 状态=已上线 and 上线版本=vN on each row.
+
+## Making-of material (Junbo makes videos about this project)
+
+At every iteration, add to the Claude doc **Tracer 素材库** (https://claude.ai/artifact/Bq9hucvCa7SiixD5tJipyj):
+a milestone row (time, version, Junbo's exact words, what changed / what went wrong, commit link), the setback or
+twist if there is one, usable numbers and quotes, and before/after screenshots (upload to the doc). Save Junbo's own
+screenshots/recordings there too. When he says something is wrong, capture the broken state before fixing it.
 
 ## Version history
 
