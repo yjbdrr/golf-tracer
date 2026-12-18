@@ -2,6 +2,7 @@
 const APP_V = 'v10 · 2026-12-17';
 // Inside a Claude artifact the page is sandboxed: no service worker, Web Share or <a download>; saving goes through claude.use('downloads')
 const IN_CLAUDE = !!(window.claude && window.claude.use), SITE = 'https://yjbdrr.github.io/golf-tracer/';
+const FEEDBACK_URL = ''; // public Notion form of the 'Tracer 用户反馈' database; the Feedback links stay hidden while empty
 let DL = null; if (IN_CLAUDE) window.claude.use('downloads').then(d => { DL = d; }).catch(() => {});
 // Tracer · mobile-first ball-flight tracer. Engine (smoothing, timing, physics, drawLine) lives in engine.js.
 const $ = id => document.getElementById(id);
@@ -542,6 +543,7 @@ function drawHero() {
 (function init() {
   try { adv = +(localStorage.getItem('tracer:adv') ?? 1); } catch (e) {} segSet('adv', adv); segSet('res', resPick);
   applyI18n(); buildPresets(); syncAll(); drawHero(); document.querySelectorAll('.ver').forEach(e => e.textContent = 'Tracer ' + APP_V);
+  document.querySelectorAll('.fb').forEach(a => { if (FEEDBACK_URL) { a.href = FEEDBACK_URL; a.classList.remove('hid'); } a.onclick = () => { try { navigator.clipboard.writeText(`Tracer ${APP_V} · ${navigator.userAgent}`); } catch (e) {} }; });
   if (IN_CLAUDE) { const n = $('install'); n.textContent = T('fullSite', SITE); n.classList.remove('hid'); }
   else if (navigator.standalone === false && /iPhone|iPad/.test(navigator.userAgent)) $('install').classList.remove('hid');
   if (!IN_CLAUDE && 'serviceWorker' in navigator && location.protocol === 'https:') { navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {}); let had = !!navigator.serviceWorker.controller;

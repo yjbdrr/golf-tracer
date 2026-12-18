@@ -1,0 +1,93 @@
+# Tracer · 球路线 — handover for Claude
+
+Phone-first web app that draws a golf ball-flight tracer line over a swing video and exports an MP4.
+Owner: Junbo (GitHub `yjbdrr`). He writes in Chinese, prefers direct, analytically structured answers.
+Users: Junbo plus friends he shares the link with (mostly iPhone, mostly in China). Not commercial.
+
+- Live: https://yjbdrr.github.io/golf-tracer/ (GitHub Pages, branch `main`, root). Installs to the iPhone
+  Home Screen (Safari → Share → Add to Home Screen).
+- Repo is public (free Pages needs it). Vercel was tried first; its SMS check failed for +86 numbers.
+- A native iOS app (WKWebView/Capacitor + TestFlight) was considered and deferred: $99/yr, Mac/Xcode, review,
+  90-day builds. Revisit only if web limits actually block users.
+- A Claude artifact copy exists (slug f6f67abb-121f-4d76-8498-62e9f36dd3fd) but is stale (v1). Junbo declined
+  giving it the `downloads` capability; the code already handles that (see "Inside Claude" below).
+
+## Files
+
+| File | What it does |
+|---|---|
+| `index.html` | All markup + CSS. Dark mobile UI: header, stage, clip row + overview bar, transport (play, ‹ jog ›), tabs, collapsible panels, start screen, video sheet. |
+| `app.js` | UI logic: video list, loading, autosave, view zoom, seeking, drawing, touch, transport, panels, clip/trim, export, montage. |
+| `engine.js` | Line engine extracted from the original desktop editor: Catmull-Rom + silk B-spline smoothing, PCHIP node-locked timing, physics fit for prediction (`pSim`, `runFit`, `track3D`), `cached()`, `drawLine(t)`. Uses globals `S, W, H, ctx, vid, T, onFit, touching, exporting, draw`. |
+| `mp4.js` | Minimal MP4/MOV reader: reads only `moov` + the AAC audio samples from the File. Gives fps, AAC frames (for passthrough), and `envelope()` for strike detection (WebCodecs AudioDecoder, ADTS+decodeAudioData fallback). |
+| `i18n.js` | `I18N.zh` / `I18N.en`, `T(key, ...args)`, `applyI18n()` for `[data-i]`. Language auto from phone, toggle in header. |
+| `sw.js` | Service worker: network-first with `cache: 'no-store'`, offline fallback. |
+| `vendor/mp4-muxer.js` | mp4-muxer 5.1.3 (global `Mp4Muxer`). |
+| `manifest.webmanifest`, `icons/` | PWA install. |
+
+## Release checklist (every change)
+
+1. Bump **all three** together: `APP_V` in `app.js` (shown at the bottom of the Export panel and start screen),
+   `VERSION` in `sw.js`, and every `?v=N` in `index.html` script tags.
+2. `git push` to `main`. Pages deploys in ~1 min: `gh api repos/yjbdrr/golf-tracer/actions/runs --jq '.workflow_runs[0] | [.status,.conclusion,.head_sha[0:7]]'`.
+3. Tell Junbo to fully close the Home Screen app (swipe up) and reopen, then check the version label.
+   When a user reports a bug, always ask for / read the version label first.
+
+## Testing (no real iPhone available to Claude)
+
+- Serve the repo: `python3 -m http.server 8765` (it dies between turns; restart in the same command as the test).
+- Playwright + `/usr/bin/google-chrome`, viewport 390×844, `is_mobile`, `has_touch`, `device_scale_factor 2`.
+- Multi-touch: dispatch synthetic `PointerEvent`s on `#stage` (pointerId 1 and 2, `pointerType:'touch'`).
+- Verify exports with `ffprobe`; check audio sync by cross-correlating 8 kHz mono PCM against the source.
+- Chromium can't decode HEVC; test with H.264 clips. iPhone MOV parsing can be checked in Node by loading `mp4.js`
+  with `File` from `node:buffer`.
+
+## Things learned the hard way (iOS)
+
+- `100dvh` in Home Screen mode is taller than the visible area → `#app{position:fixed;inset:0}`.
+- GitHub Pages sends `max-age=600`; a plain network-first SW still served stale JS → fetch with `cache:'no-store'`, versioned script URLs.
+- Safari sometimes never fires `seeked` (same time, slow HEVC) → watchdog in `doSeek` (1.5 s) and in `seekExact` (2.5 s).
+  Warm up with muted `play()/pause()` after load so frames decode.
+- iPhone spatial-audio videos carry two audio tracks: AAC stereo + APAC. Whole-file `decodeAudioData` fails on them.
+  `mp4.js` picks the `mp4a` track; export copies AAC frames untouched (`addAudioChunkRaw`), so no AudioEncoder needed.
+  QuickTime has a second `hdlr` (data handler) inside `minf` — only accept `vide`/`soun`.
+- mp4-muxer needs an integer `frameRate`; use `firstTimestampBehavior:'cross-track-offset'`.
+- Long-press selected the stage → `user-select:none`, `-webkit-touch-callout:none`, block `selectstart`/`contextmenu`.
+
+## How the UI works (product decisions from Junbo)
+
+- **Flow: trim first, then dots.** Orange bracket handles at both ends of the overview bar from the moment a video
+  loads; dragging one shows that frame (that's how people find the pre-swing frame). Playhead and stepping stay
+  inside the clip. Clip row above the bar: range, Auto (impact −2 s … flight end +1.5 s), Whole.
+- Video gets ~2/3+ of the screen: bottom panel collapsed by default; tap a tab to open, same tab to close;
+  dropping a dot closes it.
+- Dots: one finger press-drag-release (dot moves at 40 % finger speed, loupe in the corner), two fingers pinch/pan
+  zoom up to 10×, view follows new dots. Dots/marks/loupe drawn on overlay `#ov` in screen space; only video+line
+  on `#cv` (what gets exported).
+- "After a dot" auto-advance 0/+1/+2/+3 frames. Undo is a labelled button.
+- Frame strip speeds up with drag speed (up to 40×); overview bar jumps anywhere.
+- Prediction is physics-only: horizon (toggle / redo / clear), lens, camera height, optional apex and carry.
+- Style presets Classic / Comet (tail length slider) / Neon / Gold.
+- Several videos at once; list sheet (`1/N ▾`) with thumbnails, ✓ include in montage, ↑ reorder.
+  Each video's dots, style and clip autosave in localStorage under `tracer:v2:<name>:<size>`.
+- Export: 1080p or original; MP4 with original sound, or black-background line layer. **Montage** joins the clip
+  of every ticked video in list order (size from the first clip, others letterboxed; gaps filled with silent AAC frames).
+- Inside Claude (artifact sandbox): `IN_CLAUDE` → saving only via `claude.use('downloads')`, otherwise a message
+  pointing to the full site.
+
+## Feedback → iteration
+
+- Inbox: Notion database **Tracer 用户反馈** on the private page **Golf Tracer · 反馈中心**
+  (https://app.notion.com/p/43af04afd72e8133b308ce2a81164885). Data source `collection://43af04af-d72e-81cb-93b4-000ba7696f33`.
+  Friends submit through its public form view; Junbo adds rows himself too.
+- Statuses: 新 → 已整理 → 计划中 → 已上线 / 不做. Fields filled by the daily triage agent: 分类, 模块, 优先级, 同类反馈, 整理备注.
+- A scheduled task ("Tracer feedback digest") triages new rows every morning before 09:00 Shanghai time and writes a
+  dated summary under "每日整理" on that page.
+- When iterating: start from the 待办池 board (P0 → P1), ship, then set 状态=已上线 and 上线版本=vN on each row.
+
+## Version history
+
+v1 PWA from the desktop editor · v2 iOS long-press fix, pinch zoom, multi-video, clearer panels · v3 seek watchdog,
+fast scrub, overview bar, AAC passthrough audio · v5 no-store cache, collapsible panel, version label · v6 fixed
+layout height · v7 trim in Export · v8 trim handles on the bar as step one · v9 Claude-artifact save path ·
+v10 montage export, include/reorder in the list.
