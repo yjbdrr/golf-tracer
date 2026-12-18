@@ -77,13 +77,15 @@ Users: Junbo plus friends he shares the link with (mostly iPhone, mostly in Chin
 
 ## Feedback → iteration
 
-- Inbox: Notion database **Tracer 用户反馈** on the private page **Golf Tracer · 反馈中心**
+- **All feedback goes through Junbo.** Friends tell him directly (WeChat etc.); he puts it into the Notion database
+  **Tracer 用户反馈** on the private page **Golf Tracer · 反馈中心**
   (https://app.notion.com/p/43af04afd72e8133b308ce2a81164885). Data source `collection://43af04af-d72e-81cb-93b4-000ba7696f33`.
-  Friends submit through its public form view; Junbo adds rows himself too.
+  There is no public form and no in-app feedback link: `FEEDBACK_URL` in `app.js` stays empty on purpose.
 - Statuses: 新 → 已整理 → 计划中 → 已上线 / 不做. Fields filled by the daily triage agent: 分类, 模块, 优先级, 同类反馈, 整理备注.
 - A scheduled task ("Tracer feedback digest") triages new rows every morning before 09:00 Shanghai time and writes a
-  dated summary under "每日整理" on that page.
-- When iterating: start from the 待办池 board (P0 → P1), ship, then set 状态=已上线 and 上线版本=vN on each row.
+  dated summary under "每日整理" on that page. It only suggests; it never sets 计划中.
+- **Junbo decides what ships** by moving rows to 计划中 after reading the daily summary. When iterating: build only
+  what is 计划中 (P0 → P1) or what Junbo asks for in chat, ship, then set 状态=已上线 and 上线版本=vN on each row.
 
 ## Version history
 
