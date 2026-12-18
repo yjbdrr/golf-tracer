@@ -94,8 +94,10 @@ Users: Junbo plus friends he shares the link with (mostly iPhone, mostly in Chin
 ## Feedback → iteration
 
 - **Feedback (changed 12-18 evening):** Junbo now promotes Tracer on 小红书 and 抖音, so strangers need a way in.
-  In-app: one link at the bottom of the Export panel (`.fb`, `FEEDBACK_URL` in `app.js`) → a **Feishu / Tencent Wenjuan form**
-  (Notion often doesn't open in mainland China). Tapping it copies version + user agent for pasting. Hidden while the URL is empty.
+  In-app (v16): a "提意见 / 报问题" button at the bottom of the Export panel opens a sheet with the **Tencent Wenjuan form
+  embedded in an iframe** (`FEEDBACK_URL` = https://wj.qq.com/s2/29120932/aam2/; Notion often doesn't open in mainland China),
+  so people never leave Tracer. Opening it copies `devInfo()` (version · phone · iOS) for question 2 and shows it at the top;
+  "浏览器打开" is the fallback if the embedded form ever fails to submit (iOS blocks third-party cookies in iframes).
   Junbo reviews form answers daily and moves what matters into the Notion database **Tracer 用户反馈** on the private page
   **Golf Tracer · 反馈中心** (https://app.notion.com/p/43af04afd72e8133b308ce2a81164885),
   data source `collection://43af04af-d72e-81cb-93b4-000ba7696f33`. Friends may still tell him directly.
@@ -117,4 +119,4 @@ screenshots/recordings there too. When he says something is wrong, capture the b
 v1 PWA from the desktop editor · v2 iOS long-press fix, pinch zoom, multi-video, clearer panels · v3 seek watchdog,
 fast scrub, overview bar, AAC passthrough audio · v5 no-store cache, collapsible panel, version label · v6 fixed
 layout height · v7 trim in Export · v8 trim handles on the bar as step one · v9 Claude-artifact save path ·
-v10 montage export, include/reorder in the list · v11 line sticks to the scene when the camera shakes/pans (motion.js) · v12 alignment always on, ribbon line (no diamond pattern), 3× export bitrate · v13 line drawn at screen resolution in preview, auto-align on first Play, one thickness slider · v14 line passes through every dot (also with prediction) · v15 first-run guide + "?" button.
+v10 montage export, include/reorder in the list · v11 line sticks to the scene when the camera shakes/pans (motion.js) · v12 alignment always on, ribbon line (no diamond pattern), 3× export bitrate · v13 line drawn at screen resolution in preview, auto-align on first Play, one thickness slider · v14 line passes through every dot (also with prediction) · v15 first-run guide + "?" button · v16 in-app feedback sheet (embedded Tencent Wenjuan form).

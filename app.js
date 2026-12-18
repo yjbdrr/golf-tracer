@@ -1,8 +1,8 @@
 'use strict';
-const APP_V = 'v15 · 2026-12-18';
+const APP_V = 'v16 · 2026-12-18';
 // Inside a Claude artifact the page is sandboxed: no service worker, Web Share or <a download>; saving goes through claude.use('downloads')
 const IN_CLAUDE = !!(window.claude && window.claude.use), SITE = 'https://yjbdrr.github.io/golf-tracer/';
-const FEEDBACK_URL = ''; // Feishu / Tencent Wenjuan form (opens in mainland China); the link at the bottom of the Export panel stays hidden while empty
+const FEEDBACK_URL = 'https://wj.qq.com/s2/29120932/aam2/'; // Feishu / Tencent Wenjuan form (opens in mainland China); the link at the bottom of the Export panel stays hidden while empty
 let DL = null; if (IN_CLAUDE) window.claude.use('downloads').then(d => { DL = d; }).catch(() => {});
 // Tracer · mobile-first ball-flight tracer. Engine (smoothing, timing, physics, drawLine) lives in engine.js.
 const $ = id => document.getElementById(id);
@@ -572,6 +572,21 @@ $('help').onclick = () => { if (!dur) { toast(T('tNeedVid')); return; } tourShow
 addEventListener('resize', () => { if (tourI >= 0) tourShow(tourI); });
 function maybeTour() { let seen = null; try { seen = localStorage.getItem('tracer:tour'); } catch (e) {} if (!seen && !IN_CLAUDE) setTimeout(() => tourShow(0), 400); }
 
+// ---------- feedback: the questionnaire inside the app; version + phone are copied for question 2 ----------
+function devInfo() {
+  const u = navigator.userAgent, ios = u.match(/(iPhone|iPad)[^)]*OS (\d+)[_.](\d+)/), and = u.match(/Android (\d+(?:\.\d+)?);\s*([^;)]+)/);
+  const dev = ios ? `${ios[1]} · iOS ${ios[2]}.${ios[3]}` : and ? `${and[2].trim()} · Android ${and[1]}` : (navigator.platform || 'web');
+  return `Tracer ${APP_V} · ${dev}${navigator.standalone ? ' · 主屏幕' : ''}`;
+}
+const copyInfo = () => { try { navigator.clipboard.writeText(devInfo()).then(() => toast(T('fbCopied'), 3000), () => {}); } catch (e) {} };
+function openFeedback() {
+  if (!FEEDBACK_URL) return; $('fbInfo').textContent = devInfo(); copyInfo();
+  const f = $('fbf'); if (!f.src) f.src = FEEDBACK_URL; $('fbs').classList.remove('hid');
+}
+$('fbX').onclick = () => $('fbs').classList.add('hid');
+$('fbCopy').onclick = copyInfo;
+$('fbOpen').onclick = () => window.open(FEEDBACK_URL, '_blank', 'noopener');
+
 // ---------- misc ----------
 function syncAll() {
   $('ptsHint').textContent = S.pts.length ? T('hintNext', S.pts.length) : (impactT != null ? T('hintImpact') : T('hintStart'));
@@ -598,7 +613,7 @@ function drawHero() {
 (function init() {
   try { adv = +(localStorage.getItem('tracer:adv') ?? 1); } catch (e) {} segSet('adv', adv); segSet('res', resPick);
   applyI18n(); buildPresets(); syncAll(); drawHero(); document.querySelectorAll('.ver').forEach(e => e.textContent = 'Tracer ' + APP_V);
-  document.querySelectorAll('.fb').forEach(a => { if (FEEDBACK_URL) { a.href = FEEDBACK_URL; a.classList.remove('hid'); } a.onclick = () => { try { navigator.clipboard.writeText(`Tracer ${APP_V} · ${navigator.userAgent}`); toast(T('fbCopied'), 4000); } catch (e) {} }; });
+  document.querySelectorAll('.fb').forEach(a => { if (FEEDBACK_URL) a.classList.remove('hid'); a.onclick = openFeedback; });
   if (IN_CLAUDE) { const n = $('install'); n.textContent = T('fullSite', SITE); n.classList.remove('hid'); }
   else if (navigator.standalone === false && /iPhone|iPad/.test(navigator.userAgent)) $('install').classList.remove('hid');
   if (!IN_CLAUDE && 'serviceWorker' in navigator && location.protocol === 'https:') { navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {}); let had = !!navigator.serviceWorker.controller;

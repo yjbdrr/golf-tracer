@@ -132,6 +132,12 @@ input[type=range]{flex:1;accent-color:var(--acc);height:32px}
 #tbub{position:fixed;left:14px;right:14px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px 16px 12px;box-shadow:0 12px 32px rgba(0,0,0,.55);transition:top .28s ease}
 #tbub small{display:block;color:var(--acc);font-weight:700;font-size:12px;letter-spacing:.04em}#tbub b{display:block;font-size:18px;margin:2px 0 4px}#tbub p{margin:0 0 12px;color:#d6d6d2;font-size:15px;line-height:1.5}
 .tbtns{display:flex;gap:8px;align-items:center}.tbtns #tskip{margin-right:auto;color:var(--mute);font-size:14px;padding:8px 4px}
+/* in-app feedback: the Tencent Wenjuan form in a sheet, so people never leave Tracer */
+#fbs{position:fixed;inset:0;z-index:21;background:rgba(0,0,0,.55);display:flex;align-items:flex-end}
+#fbs .fbbox{width:100%;height:calc(100% - var(--st) - 24px);background:var(--panel);border-radius:20px 20px 0 0;display:flex;flex-direction:column;overflow:hidden}
+.fbhead{display:flex;align-items:center;gap:8px;padding:12px 12px 8px 16px}.fbhead b{flex:1;font-size:17px}.fbhead button{height:34px;padding:0 12px;border-radius:17px;background:var(--panel2);font-size:13px}
+.fbtip{margin:0;padding:0 16px 10px;font-size:13px;color:var(--mute)}.fbtip b{color:var(--ink);font-weight:600}.fbtip button{color:var(--acc);font-size:13px;margin-left:4px}
+#fbf{flex:1;width:100%;border:0;background:#fff;padding-bottom:var(--sb)}
 #busy{position:fixed;inset:0;background:rgba(0,0,0,.6);display:grid;place-items:center;z-index:9;font-size:15px}
 </style>
 </head>
@@ -208,7 +214,8 @@ input[type=range]{flex:1;accent-color:var(--acc);height:32px}
     <div class="btns"><button class="btn pri" id="expAll" data-i="expAll"></button></div><p class="note" data-i="mtNote"></p></div>
    <div class="prog hid" id="prog"><i></i></div>
    <p class="note" id="xmsg"></p>
-   <p class="note"><span class="ver" style="opacity:.6"></span> <a class="fb hid" target="_blank" rel="noopener" data-i="feedback" style="color:var(--acc);margin-left:8px"></a></p>
+   <p class="note"><span class="ver" style="opacity:.6"></span> </p>
+   <button class="btn fb hid" style="width:100%;margin-top:6px"><span data-i="feedback"></span> →</button>
    <div class="btns hid" id="doneBtns"><button class="btn pri" id="share" data-i="share"></button><a class="btn" id="dl" style="display:inline-grid;place-items:center;text-decoration:none" data-i="download"></a><button class="btn hid" id="cancelExp" data-i="cancel"></button></div>
   </section>
  </div>
@@ -226,15 +233,16 @@ input[type=range]{flex:1;accent-color:var(--acc);height:32px}
  <div id="install" class="hid"></div>
 </div>
 <div id="busy" class="hid"></div>
+<div id="fbs" class="hid"><div class="fbbox"><div class="fbhead"><b data-i="feedback"></b><button id="fbOpen" data-i="fbOpen"></button><button id="fbX" aria-label="Close">✕</button></div><p class="fbtip"><span data-i="fbTip"></span><br><b id="fbInfo"></b> <button id="fbCopy" data-i="fbCopy"></button></p><iframe id="fbf" title="Feedback"></iframe></div></div>
 <div id="tour" class="hid"><div id="tspot"></div><div id="tbub"><small id="tnum"></small><b id="ttit"></b><p id="ttxt"></p><div class="tbtns"><button id="tskip" data-i="tSkip"></button><button class="btn" id="tback" data-i="tBack"></button><button class="btn pri" id="tnext"></button></div></div></div>
 <input type="file" id="file" accept="video/*" multiple class="vh">
 <div id="sheet" class="hid"><div><h3 data-i="vids"></h3><div id="vlist"></div><button class="btn" id="addV" style="width:100%;margin-top:8px">＋ <span data-i="addVids"></span></button></div></div>
 
-<script src="vendor/mp4-muxer.js?v=15" defer></script>
-<script src="i18n.js?v=15"></script>
-<script src="motion.js?v=15"></script>
-<script src="engine.js?v=15"></script>
-<script src="mp4.js?v=15"></script>
-<script src="app.js?v=15"></script>
+<script src="vendor/mp4-muxer.js?v=16" defer></script>
+<script src="i18n.js?v=16"></script>
+<script src="motion.js?v=16"></script>
+<script src="engine.js?v=16"></script>
+<script src="mp4.js?v=16"></script>
+<script src="app.js?v=16"></script>
 </body>
 </html>
