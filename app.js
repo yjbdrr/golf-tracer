@@ -1,5 +1,5 @@
 'use strict';
-const APP_V = 'v12 · 2026-12-18';
+const APP_V = 'v13 · 2026-12-18';
 // Inside a Claude artifact the page is sandboxed: no service worker, Web Share or <a download>; saving goes through claude.use('downloads')
 const IN_CLAUDE = !!(window.claude && window.claude.use), SITE = 'https://yjbdrr.github.io/golf-tracer/';
 const FEEDBACK_URL = ''; // public Notion form of the 'Tracer 用户反馈' database; the Feedback links stay hidden while empty
@@ -9,7 +9,7 @@ const $ = id => document.getElementById(id);
 const vid = document.createElement('video'); vid.playsInline = true; vid.muted = true; vid.preload = 'auto'; vid.setAttribute('playsinline', '');
 let analyzing = false, lastMT = null;
 let W = 1080, H = 1920, dur = 0, FPS = 30, fname = '', fsize = 0, AB = null, AUD = null, playing = false, touching = false, exporting = false, hist = [], impactT = null, impactWhy = '';
-const S = { pts: [], color: '#ffffff', w0: 9, w1: 3, fade: .15, glow: 10, smooth: .5, mode: 'full', tail: .8, silkOn: true, silk: .7, decel: 1.8,
+const S = { pts: [], color: '#ffffff', w0: 9, w1: 3, thick: 1, fade: .15, glow: 10, smooth: .5, mode: 'full', tail: .8, silkOn: true, silk: .7, decel: 1.8,
   predOn: false, predLen: .4, predT: 1.2, predDrop: .3, predFade: .35, predFront: .9, lockT: true, predMode: '3d', carry: 220, ua: .58, camH: 1.5, camD: 2.5,
   lens: .7, carryOn: false, fit: null, trim: null, camOn: true, cam: null, p3: { f1: null, f2: null, hy: null, apex: null } };
 const stage = $('stage'), cv = $('cv'); let ctx = cv.getContext('2d');
@@ -110,7 +110,7 @@ async function load(file, quiet) {
 }
 
 // ---------- autosave (per video, in this browser only) ----------
-const KEEP = ['trim', 'pts', 'cam', 'color', 'w0', 'w1', 'fade', 'glow', 'mode', 'tail', 'silk', 'predOn', 'camH', 'lens', 'carryOn', 'carry', 'p3'];
+const KEEP = ['trim', 'pts', 'cam', 'color', 'w0', 'w1', 'thick', 'fade', 'glow', 'mode', 'tail', 'silk', 'predOn', 'camH', 'lens', 'carryOn', 'carry', 'p3'];
 let saveT = null;
 function persistNow() { clearTimeout(saveT); if (!dur || !fname) return; try { const o = {}; KEEP.forEach(k => o[k] = S[k]); localStorage.setItem(vkey(fname, fsize), JSON.stringify(o)); } catch (e) {} }
 function persist() { clearTimeout(saveT); saveT = setTimeout(persistNow, 300); }
@@ -157,9 +157,13 @@ function seekDone() { if (seekWant != null) { doSeek(); return; } const rs = see
 vid.addEventListener('seeked', () => { clearTimeout(seekWD); seekBusy = false; seekDone(); });
 
 // ---------- drawing: video + line on cv (what gets exported); dots, marks, loupe on ov (screen space) ----------
-function draw() { if (!vid.videoWidth || exporting) return; const t = playing && lastMT != null ? lastMT : curT(); ctx.drawImage(vid, 0, 0, W, H); drawLine(t); drawOverlay(); }
-function drawOverlay() {
+function draw() { if (!vid.videoWidth || exporting) return; const t = playing && lastMT != null ? lastMT : curT(); ctx.drawImage(vid, 0, 0, W, H); drawOverlay(t); }
+function drawOverlay(tl) {
   ox.clearRect(0, 0, SW, SH); if (!dur) return;
+  if (!exporting) { // the line, rendered at screen resolution (sharp when zoomed), clipped to the video
+    const dpr = window.devicePixelRatio || 1, k = B.w * Z.z / W, a = toS(0, 0), b = toS(W, H), t = tl != null ? tl : playing && lastMT != null ? lastMT : curT();
+    ox.save(); ox.beginPath(); ox.rect(a[0], a[1], b[0] - a[0], b[1] - a[1]); ox.clip();
+    drawLine(t, t, { c: ox, w: ov.width, h: ov.height, k: k * dpr, ox: (B.x + Z.tx) * dpr, oy: (B.y + Z.ty) * dpr, dw: SW, dh: SH }); ox.restore(); }
   if (showPts && !playing) {
     const sm = cached().sm, ct = curT(), cf = frame(ct), pr = sm.filter(q => q.pred), cm = camM(ct), onScr = (x, y) => cm ? CAM.apply(cm, x, y) : [x, y];
     if (pr.length > 1) { ox.save(); ox.setLineDash([5, 5]); ox.lineWidth = 2; ox.strokeStyle = '#38d6ff'; ox.globalAlpha = .9; ox.beginPath(); pr.forEach((q, i) => { const p = toS(...onScr(q.x, q.y)); i ? ox.lineTo(p[0], p[1]) : ox.moveTo(p[0], p[1]); }); ox.stroke(); ox.restore(); }
@@ -233,8 +237,9 @@ function setMark(p) { S.p3 = { ...S.p3 }; if (markK === 'hz') S.p3.hy = p[1] / H
 function pause() { lastMT = null; if (playing) { vid.pause(); playing = false; $('play').textContent = '▶'; } }
 const RVFC = 'requestVideoFrameCallback' in HTMLVideoElement.prototype;
 function loop(now, md) { lastMT = md && md.mediaTime != null ? md.mediaTime : null; if (playing && S.trim && curT() >= S.trim[1]) { pause(); } draw(); syncTime(); if (playing) RVFC ? vid.requestVideoFrameCallback(loop) : requestAnimationFrame(loop); }
-$('play').onclick = () => {
-  if (!dur || exporting) return; if (playing) { pause(); draw(); return; }
+$('play').onclick = async () => {
+  if (!dur || exporting || analyzing) return; if (playing) { pause(); draw(); return; }
+  if (S.pts.length >= 2 && !CAM.covers(S.cam, ...camRange())) { await ensureCam(); }
   const [ta, tb] = clipAB(); if (curT() < ta - .01 || curT() >= tb - .05) vid.currentTime = ta; vid.muted = false;
   const go = () => { playing = true; $('play').textContent = '❚❚'; loop(); };
   vid.play().then(go).catch(() => { vid.muted = true; vid.play().then(go).catch(() => {}); });
@@ -373,8 +378,8 @@ function buildPresets() {
 $('presets').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; Object.assign(S, PRESETS[b.dataset.k]); persist(); syncLook(); draw(); });
 $('sw').innerHTML = COLORS.map(c => `<button style="background:${c}" data-c="${c}" aria-label="${c}"></button>`).join('');
 $('sw').addEventListener('click', e => { const c = e.target.dataset.c; if (c) { S.color = c; persist(); syncLook(); draw(); } });
-const fmt = (k, v) => k === 'camH' ? (+v).toFixed(1) + 'm' : k === 'tail' ? (+v).toFixed(1) + 's' : (+v).toFixed(k === 'silk' ? 2 : k === 'glow' || k === 'carry' ? 0 : 1);
-const SL = ['silk', 'w0', 'w1', 'glow', 'tail', 'camH', 'carry'];
+const fmt = (k, v) => k === 'thick' ? (+v).toFixed(1) + '×' : k === 'camH' ? (+v).toFixed(1) + 'm' : k === 'tail' ? (+v).toFixed(1) + 's' : (+v).toFixed(k === 'silk' ? 2 : k === 'glow' || k === 'carry' ? 0 : 1);
+const SL = ['silk', 'thick', 'glow', 'tail', 'camH', 'carry'];
 SL.forEach(k => $(k).addEventListener('input', e => { S[k] = +e.target.value; $('o_' + k).textContent = fmt(k, S[k]); TC.key = ''; if (k === 'camH' || k === 'carry') scheduleFit(); persist(); draw(); }));
 $('mode').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { S.mode = b.dataset.v; persist(); syncLook(); draw(); } });
 function syncLook() {

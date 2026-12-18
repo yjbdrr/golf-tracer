@@ -175,21 +175,23 @@ let TC={key:'',sm:null,s:null};
 function cached(){const key=JSON.stringify([S.pts,S.silkOn,S.silk,S.decel,S.smooth,S.predOn,S.predLen,S.predT,S.predDrop,S.predFront,S.lockT,S.predMode,S.carry,S.ua,S.camH,S.camD,S.p3,S.fit,W,H,S.camOn&&S.cam&&S.cam.id]);
  if(TC.key!==key){const sm=withScene(track),s=[0];for(let i=1;i<sm.length;i++)s.push(s[i-1]+Math.hypot(sm[i].x-sm[i-1].x,sm[i].y-sm[i-1].y));TC={key,sm,s};setTimeout(onFit)}return TC}
 const lc=document.createElement('canvas'),lx=lc.getContext('2d'),gc=document.createElement('canvas'),gx=gc.getContext('2d');
-function drawLine(t,tc=t){
+// out: where to draw. Default = the video canvas (export). Preview passes the screen overlay so the line stays sharp at any zoom:
+// {c: 2d context, w,h: pixel size, k,ox,oy: video px -> out px, dw,dh: size in the context's own units}
+function drawLine(t,tc=t,out){out=out||{c:ctx,w:W,h:H,k:1,ox:0,oy:0,dw:W,dh:H};const ok=out.k;
  const {sm,s}=cached();if(sm.length<2)return;
  const Lt=s[s.length-1]||1,sc=W/1080;
  let n=0;while(n<sm.length&&sm[n].t<=t)n++;if(n<1)return;
  const P=sm.slice(0,n).map(p=>[p.x,p.y]);
  if(n<sm.length){const a=sm[n-1],b=sm[n],u=(t-a.t)/((b.t-a.t)||1);P.push([a.x+(b.x-a.x)*u,a.y+(b.y-a.y)*u])}
- if(lc.width!==W||lc.height!==H){lc.width=W;lc.height=H;gc.width=Math.ceil(W/4);gc.height=Math.ceil(H/4)}
- lx.setTransform(1,0,0,1,0,0);lx.clearRect(0,0,W,H);const cm=camM(tc);if(cm)lx.setTransform(cm[0],cm[1],-cm[1],cm[0],cm[2],cm[3]);lx.fillStyle=S.color;
+ if(lc.width!==out.w||lc.height!==out.h){lc.width=out.w;lc.height=out.h;gc.width=Math.ceil(out.w/4);gc.height=Math.ceil(out.h/4)}
+ lx.setTransform(1,0,0,1,0,0);lx.clearRect(0,0,out.w,out.h);const cm=camM(tc)||[1,0,0,0];lx.setTransform(ok*cm[0],ok*cm[1],-ok*cm[1],ok*cm[0],ok*cm[2]+out.ox,ok*cm[3]+out.oy);lx.fillStyle=S.color;
  // one continuous ribbon: resample every ~2px into cross-sections (centre, normal, width, alpha); fully opaque runs are
  // filled as a single polygon (no seams, no steps); only faded parts are drawn as small quads with their own alpha
  const t0=t-S.tail,st=2*sc,X=[],Y=[],F=[],A=[],Wd=[];
  for(let i=0;i<P.length-1;i++){const dx=P[i+1][0]-P[i][0],dy=P[i+1][1]-P[i][1],len=Math.hypot(dx,dy),m=Math.max(1,Math.ceil(len/st)),ta=sm[i].t,tb=sm[Math.min(i+1,sm.length-1)].t;
   for(let k=(i?1:0);k<=m;k++){const u=k/m,f=(s[i]+len*u)/Lt;let a=S.fade>0?Math.min(1,f/S.fade):1;
    if(S.predOn&&S.predFade>0)a*=Math.max(0,Math.min(1,(1-f)/S.predFade));if(S.mode=='tail'){const r=(ta+(tb-ta)*u-t0)/S.tail;a*=Math.max(0,Math.min(1,r*1.4))}
-   X.push(P[i][0]+dx*u);Y.push(P[i][1]+dy*u);F.push(f);A.push(a);Wd.push((S.w0+(S.w1-S.w0)*f)*sc/2)}}
+   X.push(P[i][0]+dx*u);Y.push(P[i][1]+dy*u);F.push(f);A.push(a);Wd.push((S.w0+(S.w1-S.w0)*f)*sc*(S.thick||1)/2)}}
  const N=X.length;if(N<2)return;const NX=new Float32Array(N),NY=new Float32Array(N);
  for(let j=0;j<N;j++){const a=Math.max(0,j-2),b=Math.min(N-1,j+2);let dx=X[b]-X[a],dy=Y[b]-Y[a];const l=Math.hypot(dx,dy)||1;NX[j]=-dy/l;NY[j]=dx/l}
  const L=j=>[X[j]+NX[j]*Wd[j],Y[j]+NY[j]*Wd[j]],R=j=>[X[j]-NX[j]*Wd[j],Y[j]-NY[j]*Wd[j]];
@@ -200,6 +202,6 @@ function drawLine(t,tc=t){
  // rounded front end where the ball is
  const e=N-1;if(A[e]>.002){lx.globalAlpha=A[e];lx.beginPath();lx.arc(X[e],Y[e],Wd[e],Math.atan2(NY[e],NX[e])-Math.PI,Math.atan2(NY[e],NX[e]));lx.fill()}
  lx.globalAlpha=1;lx.setTransform(1,0,0,1,0,0);
- if(S.glow>0){gx.clearRect(0,0,gc.width,gc.height);gx.filter=`blur(${S.glow*sc/8}px)`;gx.drawImage(lc,0,0,gc.width,gc.height);gx.filter='none';ctx.drawImage(gc,0,0,W,H)}
- ctx.drawImage(lc,0,0);
+ if(S.glow>0){gx.clearRect(0,0,gc.width,gc.height);gx.filter=`blur(${S.glow*sc*ok*Math.sqrt(S.thick||1)/8}px)`;gx.drawImage(lc,0,0,gc.width,gc.height);gx.filter='none';out.c.drawImage(gc,0,0,out.dw,out.dh)}
+ out.c.drawImage(lc,0,0,out.dw,out.dh);
 }

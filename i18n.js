@@ -1,7 +1,7 @@
 // UI strings: zh / en. T(key, ...args) returns the current language's text.
 const I18N = {
  zh: {
-  camOn: '镜头晃动对齐', camSub: '镜头晃动、移动或变焦时，线跟着场景走，不再钉在屏幕上', camGo: '先预览', camBusy: '分析镜头晃动… {0}%', camDone: '已对齐，线会贴住场景。', camTodo: '导出时自动处理（几秒钟），线会贴住场景，不跟着镜头晃。', camLost: '（{0} 帧没对上，沿用前一帧）', camFail: '镜头分析失败：{0}',
+  camOn: '镜头晃动对齐', camSub: '镜头晃动、移动或变焦时，线跟着场景走，不再钉在屏幕上', camGo: '先预览', camBusy: '分析镜头晃动… {0}%', camDone: '已对齐，线会贴住场景。', camTodo: '第一次播放或导出时自动处理（几秒钟），线会贴住场景，不跟着镜头晃。', camLost: '（{0} 帧没对上，沿用前一帧）', camFail: '镜头分析失败：{0}',
   tabPts: '标点', tabLook: '线条', tabPred: '预判', tabExp: '导出',
   hTitle: '给你的挥杆<br>加上<em>球路线</em>', hSub: '在手机上就能做出 tracer 视频。视频只在你的手机里处理，不会上传。',
   hSteps: ['选一段或多段挥杆视频，自动跳到击球那一帧', '手指按住球，拖动微调，松手落点', '一路点几下，线会跟着球长出来', '导出，存到相册'],
@@ -11,7 +11,7 @@ const I18N = {
   hintStart: '拖到击球那一帧，按住球的位置，松手落第一个点。双指捏合可以放大。',
   hintNext: '已有 {0} 个点。继续按住球的位置落点，看不见就凭感觉点。',
   hintImpact: '已跳到击球附近（按击球声）。按住球，松手落第一个点。双指捏合可以放大。',
-  smooth: '丝滑度', w0: '起点粗', w1: '终点粗', glow: '发光', mode: '显示', modeFull: '整条保留', modeTail: '彗星尾巴',
+  smooth: '丝滑度', w0: '起点粗', w1: '终点粗', thick: '粗细', glow: '发光', mode: '显示', modeFull: '整条保留', modeTail: '彗星尾巴',
   pClassic: '经典白', pComet: '彗星', pNeon: '霓虹', pGold: '金色',
   predOn: '预测看不见的后半段', predSub: '用真实物理（重力、空气阻力、旋转升力）算出球飞远之后的路线',
   stHz: '标地平线', stHzSub: '点远处和镜头一样高的位置，落点会准很多', mark: '去标',
@@ -33,7 +33,7 @@ const I18N = {
   badVideo: '这段视频读不了，换一段试试。', noSaveHere: '在 Claude 里打开时存不了文件，请用完整网页版导出：{0}', fullSite: '在 Claude 里可以标点、预览；要导出存相册、装到主屏幕，用完整网页版：{0}', feedback: '提意见 / 报问题', mtTitle: '多段合集', mtInfo: '{0} 段 · 约 {1} 秒', expAll: '导出合集', mtNote: '把列表里勾选的视频，各自剪好的那段按顺序接成一条导出，每段用它自己的点和线条样式。在顶部「1/N ▾」视频列表里：✓ 决定加不加入，↑ 调顺序。比例不同的段会加黑边。', mtLoading: '准备第 {0}/{1} 段…', mtRender: '第 {0}/{1} 段 · {2}/{3} 帧', mtNeed2: '至少勾选 2 段视频才能导出合集。', mtMixed: '（有几段没有声音或声音格式不一样，那几段是静音的。）', inMt: '加入合集', newVer: '有新版本了：关掉 App 再打开就是新版（你的点会保留）。', fps: '{0} fps', frame: '第 {0} 帧'
  },
  en: {
-  camOn: 'Camera shake alignment', camSub: 'When the camera shakes, pans or zooms, the line follows the scene instead of staying put on screen', camGo: 'Preview', camBusy: 'Analysing camera motion… {0}%', camDone: 'Aligned: the line sticks to the scene.', camTodo: 'Done automatically on export (a few seconds): the line sticks to the scene instead of shaking with the camera.', camLost: ' ({0} frames not matched; the previous frame is used)', camFail: 'Camera analysis failed: {0}',
+  camOn: 'Camera shake alignment', camSub: 'When the camera shakes, pans or zooms, the line follows the scene instead of staying put on screen', camGo: 'Preview', camBusy: 'Analysing camera motion… {0}%', camDone: 'Aligned: the line sticks to the scene.', camTodo: 'Done automatically the first time you play or export (a few seconds): the line sticks to the scene instead of shaking with the camera.', camLost: ' ({0} frames not matched; the previous frame is used)', camFail: 'Camera analysis failed: {0}',
   tabPts: 'Track', tabLook: 'Style', tabPred: 'Predict', tabExp: 'Export',
   hTitle: 'Add a <em>ball tracer</em><br>to your swing', hSub: 'Make tracer videos right on your phone. Your video never leaves your phone.',
   hSteps: ['Pick one or more swing videos; each jumps to impact', 'Press on the ball, drag to fine-tune, let go', 'Tap along the flight; the line grows with the ball', 'Export and save to Photos'],
@@ -43,7 +43,7 @@ const I18N = {
   hintStart: 'Go to the impact frame, press on the ball, and let go to drop the first dot. Pinch to zoom in.',
   hintNext: '{0} dots. Keep pressing on the ball; guess when you can’t see it.',
   hintImpact: 'Jumped to impact (from the strike sound). Press on the ball and let go. Pinch to zoom in.',
-  smooth: 'Smooth', w0: 'Start width', w1: 'End width', glow: 'Glow', mode: 'Show', modeFull: 'Whole line', modeTail: 'Comet',
+  smooth: 'Smooth', w0: 'Start width', w1: 'End width', thick: 'Thickness', glow: 'Glow', mode: 'Show', modeFull: 'Whole line', modeTail: 'Comet',
   pClassic: 'Classic', pComet: 'Comet', pNeon: 'Neon', pGold: 'Gold',
   predOn: 'Predict the unseen flight', predSub: 'Real physics (gravity, drag, spin lift) finishes the flight after the ball disappears',
   stHz: 'Mark the horizon', stHzSub: 'Tap a far point level with the camera; landing gets much more accurate', mark: 'Mark',
