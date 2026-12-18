@@ -116,7 +116,7 @@ screenshots/recordings there too. When he says something is wrong, capture the b
 
 ## Open briefs
 
-- `docs/LOVE_ME_BRIEF.md` — LOVE me tracer film (music-synced 4-shot montage with the ball drawing the V of LOVE): final v11 parameters, Junbo's requests, and the Tracer features it needs.
+- `docs/LOVE_ME_BRIEF.md` — LOVE me tracer film (music-synced 4-shot montage with the ball drawing the V of LOVE): final film parameters (film cut 11, not app v11), Junbo's requests, and the Tracer features it needs.
 
 ## Version history
 
